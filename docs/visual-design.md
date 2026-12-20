@@ -44,8 +44,8 @@ Buildings (lower and squarer): Bricks and Roads (stacked bricks), Library (stand
 - The board tilts and shifts a few degrees toward the cursor (touch: toward the last tap) to sell the 3D.
 
 ## Background
-- A slow "halftone tide": grey halftone dots swell and shrink in straight diagonal bands behind the board and menus.
-- Every so often a band of light sweeps across and tints the dots in one player's accent, alternating between the two players' colours.
+- A slow "halftone tide": grey halftone dots behind the board and menus, sized by slowly drifting 2D noise.
+- Every so often (about every 33 seconds) a band of light slowly sweeps across (about 12 seconds) and tints the dots in one player's accent, alternating between the players. Player 1's sweeps travel left to right, player 2's right to left.
 
 ## Highlights
 - Move, attack and both icons (hexagons, triangles, six-point stars) and slide lines are monochrome: the acting player's colour (white or black) with an opposite-colour edge. Choices, picked targets and the selection use the accent.
