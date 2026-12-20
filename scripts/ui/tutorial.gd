@@ -15,7 +15,8 @@ const P1_DECK := ["imperator", "hero", "warrior", "bulwark", "demon", "templar",
 var main: Control
 var coach: Coach
 var scripted := true
-var step := -1
+var step := -1                        # the live step: the one the game is waiting on
+var view := -1                        # an earlier step shown again with Back, or -1 for the live step
 var _steps: Array = []
 var _mark := 0                        # turn number when the current step began
 var _hand_mark := 0                   # hand size when the current step began
@@ -32,6 +33,7 @@ func _ready() -> void:
 	coach.accent = Session.accent(0)
 	add_child(coach)
 	coach.next_pressed.connect(_on_next)
+	coach.back_pressed.connect(_on_back)
 	coach.quit_pressed.connect(func():
 		Session.tutorial = false
 		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
@@ -67,6 +69,7 @@ func start() -> void:
 	visible = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	step = -1
+	view = -1
 	_go(0)
 
 
@@ -103,6 +106,7 @@ func _build_steps() -> Array:
 
 func _go(i: int) -> void:
 	step = i
+	view = -1
 	_mark = main.game.turn_number
 	_hand_mark = main.game.hands[0].size()
 	if step >= _steps.size():
@@ -112,13 +116,42 @@ func _go(i: int) -> void:
 
 
 func _show_step() -> void:
-	var s: Dictionary = _steps[step]
-	coach.say("Tutorial  %d of %d" % [step + 1, _steps.size()], s.text, s.get("next", false), _coach_pos(), s.get("next_text", "Next"))
+	if reviewing():
+		# Looking back: the text only. The board stays as it is now, and nothing can be tapped.
+		var r: Dictionary = _steps[view]
+		coach.say("Tutorial  %d of %d  (looking back)" % [view + 1, _steps.size()], r.text, true, _coach_pos(), "Next", view > 0)
+	else:
+		var s: Dictionary = _steps[step]
+		coach.say("Tutorial  %d of %d" % [step + 1, _steps.size()], s.text, s.get("next", false), _coach_pos(), s.get("next_text", "Next"), step > 0)
 	coach.visible = true
 	_highlight()
 
 
+## True while Back is showing an earlier step instead of the live one.
+func reviewing() -> bool:
+	return view >= 0 and view < step
+
+
+func can_go_back() -> bool:
+	return scripted and (view if reviewing() else step) > 0
+
+
+## Back steps through earlier steps' text. It cannot undo moves, so the game stays where it is
+## and Next walks forward again until the live step returns.
+func _on_back() -> void:
+	if not can_go_back():
+		return
+	view = (view if reviewing() else step) - 1
+	_show_step()
+
+
 func _on_next() -> void:
+	if reviewing():
+		view += 1
+		if view >= step:
+			view = -1
+		_show_step()
+		return
 	if step >= 0 and step < _steps.size() and _steps[step].get("next", false):
 		_go(step + 1)
 
@@ -159,18 +192,25 @@ func _highlight() -> void:
 	if step < 0 or step >= _steps.size():
 		return
 	var s: Dictionary = _steps[step]
+	if reviewing():
+		main.board.choices = []
+		main.board.refresh()
+		coach.frames = []
+		return
 	var cells: Array = s.get("cells", []).duplicate()
 	if s.get("places", false) and main.selected_hand >= 0:
 		cells.append_array(main.game.playable_cells(0))
 	main.board.choices = cells.duplicate()
 	main.board.refresh()
-	coach.frames = _holes()
+	coach.frames = _holes(true)
 
 
-## Screen rects the player may tap in this step.
-func _holes() -> Array:
+## Screen rects the player may tap in this step. A hand card pops up when the pointer is over
+## it, so its hole covers both its resting spot and its popped-out shape; otherwise the card would
+## drop back the moment the pointer followed it up, and a tap on it would be swallowed.
+func _holes(outline := false) -> Array:
 	var out := []
-	if step < 0 or step >= _steps.size():
+	if step < 0 or step >= _steps.size() or reviewing():
 		return out
 	var s: Dictionary = _steps[step]
 	for c in s.get("cells", []):
@@ -179,9 +219,13 @@ func _holes() -> Array:
 		for c in main.game.playable_cells(0):
 			out.append(_cell_rect(c))
 	if s.has("hand"):
-		var b := _hand_button(s.hand)
+		var b: CardFace = _hand_button(s.hand)
 		if b != null:
-			out.append(b.get_global_rect())
+			var xf := b.get_global_transform()
+			if outline:
+				out.append(xf * b._shape_rect())
+			else:
+				out.append(xf * Rect2(Vector2.ZERO, b.size).merge(b._shape_rect(1.0)))
 	for n in s.get("buttons", []):
 		var ctl: Control = main.get(n)
 		if ctl != null and ctl.is_visible_in_tree():
@@ -189,11 +233,14 @@ func _holes() -> Array:
 	return out
 
 
-func _hand_button(id: String) -> Control:
+func _hand_button(id: String) -> CardFace:
 	var idx: int = main.game.hands[0].find(id)
-	if idx < 0 or idx >= main.hand_box.get_child_count():
+	if idx < 0:
 		return null
-	return main.hand_box.get_child(idx)
+	for c in main.hand_box.get_children():
+		if c is CardFace and not c.archive and c.index == idx and not c.is_queued_for_deletion():
+			return c
+	return null
 
 
 func _cell_rect(c: Vector2i) -> Rect2:
@@ -233,7 +280,7 @@ func _has_point(p: Vector2) -> bool:
 
 func _process(_d: float) -> void:
 	if scripted and step >= 0:
-		coach.frames = _holes()
+		coach.frames = _holes(true)
 
 
 func _gui_input(e: InputEvent) -> void:
