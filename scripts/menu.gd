@@ -25,6 +25,7 @@ var edit_original_name := ""
 var filter := "all"
 
 var _decks: Array = []
+var _gallery_btn: Button      # debug button, home page only
 
 
 func _ready() -> void:
@@ -70,6 +71,8 @@ func _show(name: String) -> void:
 	_decks = DeckStore.all_decks()
 	for k in pages:
 		pages[k].visible = k == name
+	if _gallery_btn:
+		_gallery_btn.visible = name == "home"
 	match name:
 		"play": _refresh_play()
 		"decks": _refresh_deck_list()
@@ -88,6 +91,17 @@ func _build_home() -> Control:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_button(v, "Play", func(): _show("play"), 520)
 	_button(v, "Deck builder", func(): _show("decks"), 520)
+	# Debug: small gallery button at the right edge for looking at every piece model.
+	var gallery := Button.new()
+	gallery.text = "Model gallery"
+	gallery.add_theme_font_size_override("font_size", 20)
+	gallery.custom_minimum_size = Vector2(200, 56)
+	gallery.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	gallery.offset_left = -224
+	gallery.offset_right = -24
+	gallery.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/gallery.tscn"))
+	add_child(gallery)
+	_gallery_btn = gallery
 	return page
 
 

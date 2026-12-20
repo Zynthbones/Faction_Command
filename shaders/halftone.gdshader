@@ -16,7 +16,7 @@ uniform mat4 part_xform = mat4(1.0);     // this part's transform inside the pie
 uniform bool wounded = false;
 uniform vec3 crack_color : source_color = vec3(0.0);   // the opposite team colour
 uniform float crack_seed = 0.0;
-uniform float cube_size = 0.22;
+uniform float cube_size = 0.12;
 uniform float drift_speed = 0.12;
 
 varying vec3 piece_pos;
@@ -52,35 +52,55 @@ float hash(float x) {
 	return fract(sin(x * 127.1 + crack_seed * 311.7) * 43758.5453);
 }
 
-// Zigzag made of straight segments: value at x of a line through random points every `step`.
-float zigzag(float x, float step, float amp, float salt) {
-	float i = floor(x / step);
-	float f = fract(x / step);
-	float a = (hash(i + salt) - 0.5) * amp;
-	float b = (hash(i + 1.0 + salt) - 0.5) * amp;
-	return mix(a, b, f);
+// Chipped-glass web: thin straight spokes from an impact point, joined by broken polygon rings.
+// Works in a 2D projection of piece space (front/back faces use x,y; side faces use z,y).
+// Returns a distance-like value; the caller turns it into a ~1px line with fwidth.
+float web_dist(vec2 p, vec2 c) {
+	vec2 d = p - c;
+	float r = length(d);
+	if (r > 0.36) {
+		return 1.0;
+	}
+	const int SPOKES = 7;
+	float a = atan(d.y, d.x) + 3.14159265;           // 0..2pi
+	float best = 1.0;
+	// Spokes at jittered angles; each stops at its own random length.
+	float prev_a = 0.0;
+	for (int i = 0; i < SPOKES; i++) {
+		float ai = (float(i) + 0.15 + 0.7 * hash(float(i))) * 6.2831853 / float(SPOKES);
+		float len = 0.16 + 0.2 * hash(float(i) + 40.0);
+		vec2 dir = vec2(cos(ai - 3.14159265), sin(ai - 3.14159265));
+		float along = dot(d, dir);
+		if (along > 0.0 && along < len) {
+			best = min(best, abs(dir.x * d.y - dir.y * d.x));
+		}
+	}
+	// Rings: in each wedge between two spokes, a straight segment at a few radii, some left out.
+	float wedge = 6.2831853 / float(SPOKES);
+	int k = int(floor(a / wedge));
+	float mid = (float(k) + 0.5) * wedge;
+	float half_w = wedge * 0.5;
+	float poly_r = r * cos(a - mid) / cos(half_w);     // straight chord between the spokes
+	for (int j = 0; j < 3; j++) {
+		float rr = 0.05 + float(j) * 0.07 + 0.02 * hash(float(k * 3 + j) + 70.0);
+		if (hash(float(k * 3 + j) + 90.0) < 0.35) {
+			continue;   // broken ring
+		}
+		best = min(best, abs(poly_r - rr));
+	}
+	return best;
 }
 
-// 1 inside a crack. Cracks live in piece space so they stay put as the piece moves.
-float crack_mask(vec3 p, vec3 n) {
-	if (abs(n.y) > 0.8) {
-		return 0.0;   // flat tops and bottoms: a band there would fill the whole face
+// 1 on a crack line, 0 elsewhere.
+float crack_line(vec3 p, vec3 n) {
+	if (abs(n.y) > 0.8 || p.y < 0.12) {
+		return 0.0;   // keep tops and the base clean
 	}
-	float around = atan(p.z, p.x) * 0.35;           // roughly arc length on a slim piece
-	float w = 0.036;
-	// A crack running around the piece.
-	float y1 = 0.42 + hash(3.0) * 0.25 + zigzag(around, 0.12, 0.14, 10.0);
-	float m = step(abs(p.y - y1), w);
-	// A crack running down from it.
-	float x0 = (hash(5.0) - 0.5) * 0.6;
-	float x1 = x0 + zigzag(p.y, 0.1, 0.12, 20.0);
-	float side = p.x * 0.7 + p.z * 0.7;
-	m = max(m, step(abs(side - x1), w * 0.9) * step(p.y, y1) * step(0.12, p.y));
-	// A short branch going up.
-	float x2 = -x0 * 0.6 + zigzag(p.y, 0.07, 0.16, 30.0);
-	float side2 = p.x * 0.7 - p.z * 0.7;
-	m = max(m, step(abs(side2 - x2), w * 0.8) * step(y1, p.y) * step(p.y, y1 + 0.3));
-	return m;
+	vec2 q = abs(n.z) > abs(n.x) ? p.xy : p.zy;
+	vec2 c = vec2((hash(5.0) - 0.5) * 0.2, 0.45 + hash(6.0) * 0.2);
+	float d = web_dist(q, c);
+	float px = max(fwidth(d), 0.0005);
+	return 1.0 - smoothstep(0.6 * px, 1.4 * px, d);
 }
 
 void fragment() {
@@ -101,7 +121,7 @@ void fragment() {
 			col = dot_color;
 		}
 	}
-	if (wounded && piece_pos.y > 0.1 && crack_mask(piece_pos, piece_normal) > 0.5) {
+	if (wounded && crack_line(piece_pos, piece_normal) > 0.5) {
 		vec3 q = floor((piece_pos + vec3(TIME * drift_speed, TIME * drift_speed * 0.6, 0.0)) / cube_size);
 		col = mod(q.x + q.y + q.z, 2.0) < 1.0 ? dot_color : crack_color;
 	}

@@ -25,7 +25,7 @@ Agreed 2026-12-20. Change this doc first, then the code.
 - Each piece stands on a base. **The number of sides on the base is the piece's defense** (minimum 3, so defense 0 to 3 shows as a triangle).
 - **The dots of its shading show offense**: 0 tiny points, 1 plain dots, 2 short lines, 3 triangles, 4 four-point stars, 5 five-point stars, and so on.
 - Greyish models get a pure black or white border (the owner's colour). Created pieces (bugs, extra warriors, canons, fire) have that border dotted.
-- Wounded pieces stay upright and crack: jagged straight-line cracks run across the piece. Through the cracks a grid of large cubes, alternating the accent and the opposite team colour, drifts slowly past, so the cracks pulse.
+- Wounded pieces stay upright and crack like chipped glass: a fine spiderweb of thin straight lines (spokes from an impact point joined by broken rings). Through the cracks a grid of large cubes, alternating the accent and the opposite team colour, drifts slowly past, so the cracks pulse.
 - Selecting a piece shows its stats as numbers on a small sword and shield icon floating above it.
 - Later: a card's texture can be applied to its model, once cards have art.
 - Card to piece: a universal "fold" animation. The card turns into a ball of shifting polygons that shrinks and resolves into the piece.
@@ -76,3 +76,6 @@ Buildings (lower and squarer): Bricks and Roads (stacked bricks), Library (stand
 - Desktop cursor with the rotating bars.
 
 Not yet: card faces showing the model, death and attack animations, sound. Buildings and off-0 units have no dots (offense 0), so they render flat.
+
+## Debug model gallery
+- "Model gallery" (small button at the right of the main menu) shows every unit and building on one board. Drag to turn, right-drag or two fingers to pan, wheel or pinch to zoom. Buttons switch white/black and wounded.
