@@ -79,7 +79,10 @@ func _on_input(c: Control, e: InputEvent) -> void:
 			_hold_token += 1
 			_press_pos = e.global_position
 			var token := _hold_token
-			get_tree().create_timer(HOLD_TIME).timeout.connect(func():
+			if not c.is_inside_tree():
+				return
+			# The tip layer may not be in the tree yet (it is added deferred), so time with the control's tree.
+			c.get_tree().create_timer(HOLD_TIME).timeout.connect(func():
 				if token == _hold_token and is_instance_valid(c) and c.is_visible_in_tree():
 					_swallow = c
 					_show(c.get_meta("tip", ""), c.get_global_rect().get_center()))
@@ -99,7 +102,9 @@ func _on_input(c: Control, e: InputEvent) -> void:
 func _on_hover(c: Control) -> void:
 	_hold_token += 1
 	var token := _hold_token
-	get_tree().create_timer(HOVER_TIME).timeout.connect(func():
+	if not c.is_inside_tree():
+		return
+	c.get_tree().create_timer(HOVER_TIME).timeout.connect(func():
 		if token == _hold_token and is_instance_valid(c) and c.is_visible_in_tree():
 			_show(c.get_meta("tip", ""), c.get_global_rect().get_center()))
 
