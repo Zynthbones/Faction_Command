@@ -39,11 +39,8 @@ func _draw() -> void:
 			p = center + d * cs * 2.0
 			draw_line(center + d * cs * 0.45, p, Color.BLACK, 3.0)
 		var pts := shape(e[0], p, cs * 0.3)
-		var fill := Color(accent, 0.55)
-		var edge := Color.BLACK
-		if e[0] == "m":
-			fill = Board3D._team(team)
-			edge = Board3D._team(1 - team)
+		var fill := Board3D._team(team)
+		var edge := Board3D._team(1 - team)
 		draw_colored_polygon(pts, fill)
 		var loop := pts.duplicate()
 		loop.append(pts[0])

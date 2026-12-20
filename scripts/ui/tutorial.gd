@@ -74,7 +74,7 @@ func _build_steps() -> Array:
 		{"text": "Welcome to Faction Command. You are white, at the bottom. You win when the other player has no units left on the board.\n\nWhile you learn, black will not fight back.", "next": true},
 		{"text": "Tap your [b]Mercenary[/b], the dagger shape in the glowing square.",
 			"cells": [MERC_START], "done": func(): return main.selected_cell == MERC_START},
-		{"text": "The sword shows its offense (3) and the shield its defense (2).\n\nYou can read them on the piece too: its shading dots are little triangles (offense 3), and its base has 3 sides (defense 3 or less). The card on the left shows every move it has.", "next": true},
+		{"text": "The sword shows its offense (3) and the shield its defense (2).\n\nYou can read them on the piece too: its shading dots are little triangles (offense 3), and its base has 4 sides (defense 2, since a base has defense + 2 sides). The card on the left shows every move it has.", "next": true},
 		{"text": "Each turn you get [b]1 action[/b]. Hexagons are moves. Tap the glowing hexagon in front of the Mercenary, then tap it again to confirm.",
 			"cells": [MERC_STEP], "done": func(): return g.piece_at(MERC_STEP).get("card", "") == "mercenary"},
 		{"text": "That used your action, so your turn ended. Black passed.\n\nTriangles are attacks. The Mercenary attacks along its diagonals, as far as the first piece.", "next": true},

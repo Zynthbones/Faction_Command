@@ -104,11 +104,11 @@ func _piece_text(c: Vector2i, p: Dictionary) -> String:
 	var who := "Your" if p.owner == board.acting else ("White's" if p.owner == 0 else "Black's")
 	var s := "[b]%s %s[/b]" % [who, card.name]
 	if card.type == "building":
-		s += " (building)\nNo defense: any attack destroys it unless its text says otherwise."
+		s += " (building)\nNo base and no defense: any attack destroys it unless its text says otherwise."
 	else:
 		var d := g.effective_def(c)
-		s += "\nOffense %d: %s.\nDefense %d: its base has %d sides%s." % [card.off, _dots_word(card.off), d, maxi(3, d),
-			" (3 means 3 or less)" if d <= 3 else ""]
+		s += "\nOffense %d: %s.\nDefense %d: its base has %d sides (defense + 2)%s." % [card.off, _dots_word(card.off), d, card.def + 2,
+			"" if d == card.def else "; the base shows its printed %d" % card.def]
 		if p.get("wounded", false):
 			s += "\nWounded: any attack kills it."
 		if card.type == "unit" and not GameState.in_bounds(board.selected):
@@ -122,7 +122,7 @@ func _piece_text(c: Vector2i, p: Dictionary) -> String:
 
 func _dots_word(off: int) -> String:
 	match off:
-		0: return "no shading dots"
+		0: return "its shading is tiny points"
 		1: return "its shading dots are plain dots"
 		2: return "its shading dots are short lines"
 		3: return "its shading dots are triangles"

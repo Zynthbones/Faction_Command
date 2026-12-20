@@ -223,9 +223,9 @@ func refresh() -> void:
 			_mark(_marks, c, _poly(6, 0.32), _team(acting), 0.55, 0.0, _team(1 - acting))
 	for c in attacks:
 		if not both.has(c):
-			_mark(_marks, c, _poly(3, 0.36), accent, 0.4)
+			_mark(_marks, c, _poly(3, 0.36), _team(acting), 0.55, 0.0, _team(1 - acting))
 	for c in both:
-		_mark(_marks, c, _star(6, 0.38, 0.2), accent, 0.4)
+		_mark(_marks, c, _star(6, 0.38, 0.2), _team(acting), 0.55, 0.0, _team(1 - acting))
 	for c in choices:
 		_mark(_marks, c, _poly(6, 0.34), accent, 0.4)
 	for i in picked.size():
@@ -406,7 +406,6 @@ func _draw_hover() -> void:
 	if p.is_empty() or game.card_of(p).type != "unit":
 		return
 	var card := game.card_of(p)
-	var accent := Session.accent(p.owner)
 	var flip := 1 if p.owner == 0 else -1
 	var kinds := {}     # cell -> "m" / "a" / "b"
 	var lines := []     # [from, to]
@@ -438,10 +437,7 @@ func _draw_hover() -> void:
 		var k: String = kinds[c]
 		var pts: PackedVector2Array = _poly(6, 0.2) if k == "m" else (_poly(3, 0.22) if k == "a" else _star(6, 0.24, 0.12))
 		var at := cell_pos(c) + Vector3(0, top_y(c) + 0.3, 0)
-		if k == "m":
-			_flat_icon(_hover_marks, at, pts, _team(p.owner), 0.7, 0.035, _team(1 - p.owner))
-		else:
-			_flat_icon(_hover_marks, at, pts, accent, 0.5, 0.035)
+		_flat_icon(_hover_marks, at, pts, _team(p.owner), 0.7, 0.035, _team(1 - p.owner))
 
 
 ## Slide line: a bar in col with a slightly wider bar in edge_col under it.

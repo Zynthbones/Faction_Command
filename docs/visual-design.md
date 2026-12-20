@@ -44,7 +44,7 @@ Buildings (lower and squarer): Bricks and Roads (stacked bricks), Library (stand
 - The board tilts and shifts a few degrees toward the cursor (touch: toward the last tap) to sell the 3D.
 
 ## Highlights
-- Move hexagons and slide lines are in the acting player's colour (white or black) with an opposite-colour edge. Attacks, both, and choices use the accent.
+- Move, attack and both icons (hexagons, triangles, six-point stars) and slide lines are monochrome: the acting player's colour (white or black) with an opposite-colour edge. Choices, picked targets and the selection use the accent.
 - Moves are hexagons, attacks are triangles, squares that are both get a six-point star. Choices use the accent colour.
 - Hovering a piece projects small 3D icons over the board showing its moves and attacks. Slide moves are arrows: lines ending in a hexagon. Arrows or squares that are both move and attack get a six-point star.
 
