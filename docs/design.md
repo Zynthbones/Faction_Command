@@ -27,7 +27,9 @@ An action can:
 - attack with a unit
 - draw a card, or two if you have a unit on a resource space. Then, if you control two resource spaces, pick a card from your discard pile and shuffle it into your deck
 - play a card; after playing a unit, discard a card from your hand
-- put the two bottom cards of your discard pile into your deck, then shuffle
+- put the two bottom cards of your discard pile into your deck, then shuffle (only while you control 2+ resource spaces)
+
+Board limits (2026-12-20): at most 5 played units and 3 played buildings per player on the board. Created units and buildings (bugs, warband warriors, canons from More Dakka, fire) do not count.
 - **activate**: trigger every "Active" effect on all your units and buildings at once
 - use one unit's or building's **ability** (each ability costs its own action)
 
@@ -135,8 +137,8 @@ Buildings
 - "Cardinal direction" includes diagonals everywhere it appears: Sky Charge, Hellish Scream, Charge Gun, Bombing Run, Loose! and Slide.
 - Making Waves pushes every adjacent unit it can, no choice.
 - Drawing two: if your deck runs out after the first card, you just get one (you only lose when you cannot draw the first).
-- Control two resource spaces: the reclaimed card is your pick from the discard pile, and the deck is shuffled after.
-- Discard actions: when you discard for actions, any non-draw action uses those up first, so your normal action stays free for drawing.
+- Control two resource spaces: the bottom card of your discard pile is shuffled into your deck (no pick; confirmed). Avoid deck searches and picks for pace.
+- Discard actions (confirmed): when you discard for actions, any non-draw action uses those up first, so your normal action stays free for drawing.
 - Discard after playing a unit: skipped if your hand is empty. It counts as a discard for Temple, but not toward the 2-per-turn limit and gives no action.
 - Broodlord: if no adjacent square is free, the ability cannot be used. Each adjacent bug must move or attack, one at a time, in board order.
 - Dark Altar: now an Active, and can be skipped ("may").

@@ -164,7 +164,7 @@ func _build_ui() -> void:
 	btn_bombard = _button(right, "Shell an empty square", func(): bombard_mode = not bombard_mode; _refresh())
 	btn_activate = _button(right, "Activate all Actives (1 action)", func(): game.do_activate(); _after_action())
 	btn_draw = _button(right, "Draw (1 action)", func(): game.do_draw(); _after_action())
-	btn_recycle = _button(right, "Shuffle 2 discards into deck (1 action)", func(): game.do_recycle(); _after_action())
+	btn_recycle = _button(right, "Shuffle 2 discards into deck (needs 2 resource spaces)", func(): game.do_recycle(); _after_action())
 	btn_discard = _button(right, "Discard selected (+1 action)", _on_discard)
 	btn_play_action = _button(right, "Play selected action", _on_play_action)
 	btn_end = _button(right, "End turn", func(): game.end_turn(); _after_action())
@@ -459,7 +459,7 @@ func _refresh() -> void:
 		if not sel_card.is_empty() and sel_card.type != "action":
 			if setup:
 				board.places = game.setup_cells(cur)
-			elif playing and (selected_hand >= 0 or game.has_library(cur)):
+			elif playing and (selected_hand >= 0 or game.has_library(cur)) and game.under_limit(cur, sel_card.type):
 				board.places = game.playable_cells(cur)
 	board.queue_redraw()
 

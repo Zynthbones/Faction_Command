@@ -9,6 +9,10 @@ extends RefCounted
 
 const MAX_OPTIONS := 24
 
+## Recent actions per player, so the AI does not repeat the same action forever
+## (for example, a Canon wounding a unit that a Camp heals every turn).
+static var _recent := [[], []]
+
 
 ## The next command for player `me`, or {} if it is not this player's move.
 static func next_command(g: GameState, me: int) -> Dictionary:
@@ -138,7 +142,7 @@ static func _candidates(g: GameState, me: int) -> Array:
 		if CardDB.get_card(id).type == "action":
 			if g.action_playable(id, me):
 				out.append({"t": "play", "i": i, "c": Vector2i(-1, -1)})
-		else:
+		elif g.under_limit(me, CardDB.get_card(id).type):
 			for c in cells:
 				out.append({"t": "play", "i": i, "c": c})
 	if g.has_library(me):
@@ -147,7 +151,7 @@ static func _candidates(g: GameState, me: int) -> Array:
 			if CardDB.get_card(id).type == "action":
 				if g.action_playable(id, me):
 					out.append({"t": "play", "i": i, "c": Vector2i(-1, -1), "arch": true})
-			else:
+			elif g.under_limit(me, CardDB.get_card(id).type):
 				for c in cells:
 					out.append({"t": "play", "i": i, "c": c, "arch": true})
 	if g.has_actives(me):
@@ -181,9 +185,14 @@ static func _best_action(g: GameState, me: int) -> Dictionary:
 		var s := evaluate(sim, me)
 		if cmd.t == "draw":
 			s -= 0.3     # prefer doing something on the board when it is just as good
+		var key := str(cmd)
+		s -= 1.5 * _recent[me].count(key)   # break loops
 		if s > best_s:
 			best_s = s
 			best = cmd
+	_recent[me].append(str(best))
+	if _recent[me].size() > 8:
+		_recent[me].pop_front()
 	return best
 
 

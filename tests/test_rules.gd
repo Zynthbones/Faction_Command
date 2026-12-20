@@ -161,7 +161,7 @@ func test_full_random_games() -> void:
 				if t == "action":
 					if g.action_playable(g.hands[g.current][i], g.current):
 						options.append(["p", i, Vector2i(-1, -1)])
-				else:
+				elif g.under_limit(g.current, t):
 					for c in g.playable_cells(g.current):
 						options.append(["p", i, c])
 			if g.has_actives(g.current):
@@ -498,9 +498,11 @@ func test_landing() -> void:
 	check(g.hands[0].size() == h - 1 + 2, "draw two with a resource space")
 	check(not g.can_draw() and g.can_act(), "discard action cannot draw")
 	g = board_game()
-	g._place("templar", 0, V(0, 0)); g._place("templar", 1, V(6, 6))
+	g._place("templar", 0, V(1, 1)); g._place("templar", 1, V(6, 6))
 	g.discards[0] = ["smite", "heal", "quake"]
 	var deck_n: int = g.decks[0].size()
+	check(not g.can_recycle(), "recycle needs two resource spaces")
+	g._place("templar", 0, V(5, 1))
 	g.do_recycle()
 	check(g.discards[0] == ["quake"] and g.decks[0].size() == deck_n + 2, "recycle moves bottom two discards")
 	g = board_game()
@@ -510,6 +512,13 @@ func test_landing() -> void:
 	check(g.current_request().get("kind", "") == "option", "playing a unit asks for a discard")
 	g.answer_option(0)
 	check(g.hands[0].is_empty() and g.discards[0].has("smite"), "unit play discards")
+	# Board limits: 5 played units, created ones do not count.
+	g = board_game()
+	for x in 5: g._place("templar", 0, V(x, 0))
+	g._place("bug", 0, V(6, 1), true)
+	check(not g.under_limit(0, "unit") and g.under_limit(0, "building"), "five-unit limit")
+	g.board.erase(V(4, 0))
+	check(g.under_limit(0, "unit"), "tokens do not count toward the limit")
 	# Directions include diagonals.
 	g = board_game()
 	g._place("demon", 0, V(1, 1)); g._place("saint", 1, V(4, 4)); g._place("templar", 1, V(6, 0))

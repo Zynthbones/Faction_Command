@@ -431,8 +431,10 @@ func do_draw() -> bool:
 	if n == 2 and not decks[current].is_empty():
 		_draw(current)
 	if held >= 2 and not discards[current].is_empty():
-		pending.append({"kind": "reclaim", "player": current, "src": Vector2i(-1, -1), "card": "",
-			"picks": [], "data": {}, "optional": false})
+		var id: String = discards[current].pop_front()
+		decks[current].append(id)
+		_shuffle(decks[current])
+		_log("P%d shuffles %s (bottom of the discard pile) into the deck." % [current + 1, CardDB.get_card(id).name])
 	actions_left -= 1
 	_pump()
 	return true
@@ -474,7 +476,7 @@ func do_play(index: int, cell: Vector2i = Vector2i(-1, -1), from_archive := fals
 		_pump()
 		return true
 	else:
-		if not playable_cells(current).has(cell):
+		if not playable_cells(current).has(cell) or not under_limit(current, card.type):
 			return false
 		src.remove_at(index)
 		_place(id, current, cell)
@@ -816,7 +818,7 @@ func _request(e: Dictionary) -> Dictionary:
 func _building_hand_indexes(me: int) -> Array:
 	var out := []
 	for i in hands[me].size():
-		if CardDB.get_card(hands[me][i]).type == "building":
+		if CardDB.get_card(hands[me][i]).type == "building" and under_limit(me, "building"):
 			out.append(i)
 	return out
 
@@ -1608,7 +1610,20 @@ func can_draw() -> bool:
 
 ## Recycle needs at least one card in the discard pile.
 func can_recycle() -> bool:
-	return can_act() and not discards[current].is_empty()
+	return can_act() and not discards[current].is_empty() and _anchors(current).size() >= 2
+
+
+const MAX_UNITS := 5        # played (non-created) units per player on the board
+const MAX_BUILDINGS := 3    # played (non-created) buildings per player on the board
+
+## Whether the player may put another non-created card of this type ("unit" or "building") on the board.
+func under_limit(player: int, type: String) -> bool:
+	var n := 0
+	for c in board:
+		var p: Dictionary = board[c]
+		if p.owner == player and not p.get("token", false) and card_of(p).type == type:
+			n += 1
+	return n < (MAX_UNITS if type == "unit" else MAX_BUILDINGS)
 
 
 func _next_turn() -> void:
