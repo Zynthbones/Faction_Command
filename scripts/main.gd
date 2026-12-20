@@ -1,5 +1,6 @@
 extends Control
-## Pass-and-play screen. Presentation and input only: every rule lives in GameState.
+## Game screen for pass-and-play, AI and online games. Presentation and input only: every
+## rule lives in GameState, and every player input goes through _send().
 
 var game := GameState.new()
 var board: Board3D
@@ -38,6 +39,7 @@ var _shown_player := -1
 var cursor: CursorOverlay
 var coin: CoinFlip
 var intro := false               # coin flip playing; nothing acts yet
+var opponent_left := false       # online: the other computer disconnected
 
 # AI
 var ai: Array = [false, false]
@@ -59,10 +61,25 @@ func _ready() -> void:
 	ai_timer.timeout.connect(_ai_step)
 	add_child(ai_timer)
 	_build_ui()
+	if Session.online:
+		var mp := get_tree().get_multiplayer() as SceneMultiplayer
+		mp.peer_packet.connect(_on_packet)
+		mp.peer_disconnected.connect(_on_opponent_left)
+		mp.server_disconnected.connect(func(): _on_opponent_left(1))
 	_new_game()
 
 
 func _new_game() -> void:
+	if Session.online:
+		game.new_online_game(Session.seat, Session.decks[Session.seat], Session.opp_deck_size, Session.first)
+		intro = true
+		coin.play(Session.first)
+		_clear_selection()
+		detail.clear()
+		_refresh()
+		if not Net.is_host:
+			Net.send(get_tree(), {"t": "ready"})   # the host answers with its latest game
+		return
 	var d1: Array = Session.decks[0] if not Session.decks[0].is_empty() else GameState.random_deck(randi())
 	var d2: Array = Session.decks[1] if not Session.decks[1].is_empty() else GameState.random_deck(randi())
 	var first := randi() % 2
@@ -125,9 +142,9 @@ func _build_ui() -> void:
 	pv.add_child(prompt_options)
 	var prow := HBoxContainer.new()
 	pv.add_child(prow)
-	btn_finish = _button(prow, "Done", func(): game.finish(); _after_action())
-	btn_skip = _button(prow, "Skip", func(): game.skip(); _after_action())
-	btn_cancel = _button(prow, "Cancel", func(): game.cancel(); _after_action())
+	btn_finish = _button(prow, "Done", func(): _send({"t": "finish"}); _after_action())
+	btn_skip = _button(prow, "Skip", func(): _send({"t": "skip"}); _after_action())
+	btn_cancel = _button(prow, "Cancel", func(): _send({"t": "cancel"}); _after_action())
 	for b in [btn_finish, btn_skip, btn_cancel]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
@@ -164,15 +181,16 @@ func _build_ui() -> void:
 	ability_box = VBoxContainer.new()
 	right.add_child(ability_box)
 	btn_bombard = _button(right, "Shell an empty square", func(): bombard_mode = not bombard_mode; _refresh())
-	btn_activate = _button(right, "Activate all Actives (1 action)", func(): game.do_activate(); _after_action())
-	btn_draw = _button(right, "Draw (1 action)", func(): game.do_draw(); _after_action())
-	btn_recycle = _button(right, "Shuffle 2 discards into deck (needs 2 resource spaces)", func(): game.do_recycle(); _after_action())
+	btn_activate = _button(right, "Activate all Actives (1 action)", func(): _send({"t": "activate"}); _after_action())
+	btn_draw = _button(right, "Draw (1 action)", func(): _send({"t": "draw"}); _after_action())
+	btn_recycle = _button(right, "Shuffle 2 discards into deck (needs 2 resource spaces)", func(): _send({"t": "recycle"}); _after_action())
 	btn_discard = _button(right, "Discard selected (+1 action)", _on_discard)
 	btn_play_action = _button(right, "Play selected action", _on_play_action)
-	btn_end = _button(right, "End turn", func(): game.end_turn(); _after_action())
+	btn_end = _button(right, "End turn", func(): _send({"t": "end"}); _after_action())
 	var row := HBoxContainer.new()
 	right.add_child(row)
 	var b_new := _button(row, "Restart", _new_game)
+	b_new.visible = not Session.online   # a restart would need both players to agree
 	b_new.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var b_menu := _button(row, "Menu", func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
 	b_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -232,6 +250,40 @@ func _button(parent: Control, text: String, cb: Callable) -> Button:
 
 # ---------------------------------------------------------------- input
 
+## Every player input goes through here. Online, a successful command sends the game
+## (without our hidden cards) to the other computer.
+func _send(cmd: Dictionary) -> bool:
+	var ok := game.submit(cmd)
+	if ok and Session.online:
+		Net.send(get_tree(), {"t": "snap", "s": game.snapshot()})
+	return ok
+
+
+func _on_packet(_id: int, bytes: PackedByteArray) -> void:
+	var msg := Net.decode(bytes)
+	match msg.get("t", ""):
+		"snap":
+			if msg.get("s") is Dictionary and game.apply_snapshot(msg.s):
+				if game.resume():
+					Net.send(get_tree(), {"t": "snap", "s": game.snapshot()})
+				_clear_selection()
+				_refresh()
+		"ready":
+			Net.send(get_tree(), {"t": "snap", "s": game.snapshot()})
+
+
+func _on_opponent_left(_id: int) -> void:
+	if game.phase == GameState.Phase.OVER:
+		return
+	opponent_left = true
+	_refresh()
+
+
+## Online: the other player is choosing or taking their turn.
+func _waiting() -> bool:
+	return Session.online and game.phase != GameState.Phase.OVER and game.controller() != Session.seat
+
+
 func _after_action() -> void:
 	_clear_selection()
 	_refresh()
@@ -256,7 +308,7 @@ func _is_target(c: Vector2i) -> bool:
 
 ## Left click / tap arms a target; a second tap on it, or a right click, confirms.
 func _on_cell_tapped(c: Vector2i, confirm: bool) -> void:
-	if _ai_turn():
+	if _ai_turn() or _waiting():
 		_show_piece(c)
 		return
 	if _is_target(c) and not confirm and armed_cell != c:
@@ -270,13 +322,13 @@ func _on_cell_tapped(c: Vector2i, confirm: bool) -> void:
 	var req := game.current_request()
 	if not req.is_empty():
 		if req.kind == "cell" and req.options.has(c):
-			game.answer_cell(c)
+			_send({"t": "cell", "c": c})
 		else:
 			_show_piece(c)
 		_refresh()
 		return
 	if game.phase == GameState.Phase.SETUP:
-		if selected_hand >= 0 and game.setup_place(selected_hand, c):
+		if selected_hand >= 0 and _send({"t": "place", "i": selected_hand, "c": c}):
 			_clear_selection()
 		else:
 			_show_piece(c)
@@ -286,24 +338,24 @@ func _on_cell_tapped(c: Vector2i, confirm: bool) -> void:
 		return
 	if GameState.in_bounds(selected_cell):
 		if game.legal_attacks(selected_cell, bombard_mode).has(c):
-			game.do_attack(selected_cell, c)
+			_send({"t": "attack", "from": selected_cell, "to": c})
 			_after_action()
 			return
 		if not bombard_mode and game.legal_moves(selected_cell).has(c):
-			game.do_move(selected_cell, c)
+			_send({"t": "move", "from": selected_cell, "to": c})
 			_after_action()
 			return
 	if selected_hand >= 0 and game.playable_cells(game.current).has(c):
-		game.do_play(selected_hand, c)
+		_send({"t": "play", "i": selected_hand, "c": c})
 		_after_action()
 		return
 	if selected_archive >= 0 and game.playable_cells(game.current).has(c):
-		game.do_play(selected_archive, c, true)
+		_send({"t": "play", "i": selected_archive, "c": c, "arch": true})
 		_after_action()
 		return
 	var p := game.piece_at(c)
 	_clear_selection()
-	if not p.is_empty() and p.owner == game.current:
+	if not p.is_empty() and p.owner == game.current and (not Session.online or p.owner == Session.seat):
 		selected_cell = c
 	_show_piece(c)
 	_refresh()
@@ -312,48 +364,49 @@ func _on_cell_tapped(c: Vector2i, confirm: bool) -> void:
 func _on_hand_pressed(i: int, archive: bool) -> void:
 	if _ai_turn():
 		return
+	var cur := _viewer()
 	selected_cell = Vector2i(-1, -1)
 	bombard_mode = false
 	if archive:
 		selected_hand = -1
 		selected_archive = -1 if selected_archive == i else i
 		if selected_archive >= 0:
-			detail.show_card(CardDB.get_card(game.archives[game.current][i]))
+			detail.show_card(CardDB.get_card(game.archives[cur][i]))
 	else:
 		selected_archive = -1
 		selected_hand = -1 if selected_hand == i else i
 		if selected_hand >= 0:
-			detail.show_card(CardDB.get_card(game.hands[game.current][i]))
+			detail.show_card(CardDB.get_card(game.hands[cur][i]))
 	_refresh()
 
 
 func _on_done() -> void:
-	if game.setup_done():
+	if _send({"t": "setup_done"}):
 		_clear_selection()
 	_refresh()
 
 
 func _on_discard() -> void:
-	if selected_hand >= 0 and game.do_discard_for_action(selected_hand):
+	if selected_hand >= 0 and _send({"t": "discard", "i": selected_hand}):
 		_clear_selection()
 	_refresh()
 
 
 func _on_play_action() -> void:
 	if selected_hand >= 0:
-		game.do_play(selected_hand)
+		_send({"t": "play", "i": selected_hand, "c": Vector2i(-1, -1)})
 	elif selected_archive >= 0:
-		game.do_play(selected_archive, Vector2i(-1, -1), true)
+		_send({"t": "play", "i": selected_archive, "c": Vector2i(-1, -1), "arch": true})
 	_after_action()
 
 
 func _on_ability(c: Vector2i, effect_id: String) -> void:
-	game.do_ability(c, effect_id)
+	_send({"t": "ability", "c": c, "id": effect_id})
 	_after_action()
 
 
 func _on_overlay_pressed() -> void:
-	if game.phase == GameState.Phase.OVER:
+	if game.phase == GameState.Phase.OVER or opponent_left:
 		get_tree().change_scene_to_file("res://scenes/menu.tscn")
 		return
 	_shown_player = game.current
@@ -380,12 +433,18 @@ func _show_piece(c: Vector2i) -> void:
 func _refresh() -> void:
 	var req := game.current_request()
 	var cur := _viewer()
-	var ai_turn := _ai_turn()
+	var ai_turn := _ai_turn() or _waiting()   # either way, this screen only watches
 	# Overlay: in pass-and-play, hide the next player's hand until they tap.
 	if game.phase == GameState.Phase.OVER:
 		overlay.visible = true
 		overlay_label.text = "Player %d wins!" % (game.winner + 1)
 		overlay_button.text = "Back to menu"
+	elif opponent_left:
+		overlay.visible = true
+		overlay_label.text = "Your opponent left the game."
+		overlay_button.text = "Back to menu"
+	elif Session.online:
+		overlay.visible = false
 	elif not ai[0] and not ai[1] and _shown_player != cur:
 		overlay.visible = true
 		overlay_label.text = "Pass to Player %d" % (cur + 1)
@@ -399,7 +458,9 @@ func _refresh() -> void:
 	ai_bar.visible = ai[0] or ai[1]
 	btn_pause.text = "Resume AI" if paused else "Pause AI"
 	btn_speed.text = "Speed: " + SPEEDS[speed_i][1]
-	if ai_turn:
+	if _waiting():
+		status_label.text = "Waiting for your opponent (Player %d) to %s." % [game.controller() + 1, "choose" if not req.is_empty() else "play"]
+	elif ai_turn:
 		var acting: int = req.player if not req.is_empty() else game.current
 		status_label.text = "AI (Player %d) is %s.   Actions: %d" % [acting + 1, "paused" if paused else "thinking", game.actions_left]
 	elif setup:
@@ -420,7 +481,7 @@ func _refresh() -> void:
 				var b := Button.new()
 				b.text = req.options[i]
 				b.custom_minimum_size = Vector2(0, 64)
-				b.pressed.connect(func(): game.answer_option(i); _refresh())
+				b.pressed.connect(func(): _send({"t": "opt", "i": i}); _refresh())
 				prompt_options.add_child(b)
 		btn_finish.visible = req.can_finish
 		btn_skip.visible = req.can_skip
@@ -474,7 +535,7 @@ func _refresh() -> void:
 	# Board highlights
 	board.selected = selected_cell
 	board.armed = armed_cell
-	board.viewer = 0 if (ai[0] and ai[1]) else cur
+	board.viewer = Session.seat if Session.online else (0 if (ai[0] and ai[1]) else cur)
 	board.acting = _acting_player()
 	board.moves = []
 	board.attacks = []
@@ -514,6 +575,8 @@ func _refresh() -> void:
 
 ## Whose hand to show: the human's when one player is human, otherwise whoever is acting.
 func _viewer() -> int:
+	if Session.online:
+		return Session.seat
 	if ai[0] != ai[1]:
 		return 0 if not ai[0] else 1
 	return game.current
@@ -538,14 +601,14 @@ func _ai_step() -> void:
 		return
 	var who := _acting_player()
 	var cmd := AI.next_command(game, who)
-	if cmd.is_empty() or not AI.apply(game, cmd):
+	if cmd.is_empty() or not _send(cmd):
 		# Nothing sensible to do: end the turn so play continues.
 		if game.phase == GameState.Phase.PLAY and game.pending.is_empty():
-			game.end_turn()
+			_send({"t": "end"})
 		elif game.phase == GameState.Phase.SETUP and game.pending.is_empty():
-			game.setup_done()
+			_send({"t": "setup_done"})
 		elif not game.pending.is_empty():
-			game.skip()
+			_send({"t": "skip"})
 	_clear_selection()
 	_refresh()
 

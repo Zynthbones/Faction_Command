@@ -51,7 +51,13 @@ Card wording: "Ability" = costs one action to use, one card at a time. "Active" 
 - The opponent has no unit cards on the board (bug tokens do not count), or the opponent has to draw from an empty deck.
 
 ## Multiplayer
-- Same-device pass-and-play (built) and online (later). Crossplay not a priority yet.
+- Same-device pass-and-play (built) and online with join codes (built 2026-12-20, desktop). Crossplay not a priority yet.
+- Online is player-hosted: Play online > Host a game shows a 7-character code; the other player types it under Join. The host's coin flip decides who goes first.
+- Each player's hand, deck and archive stay on their own computer; the other computer only knows how many cards there are. Played, discarded and revealed cards become public as usual.
+- Whoever must act (their turn, or their pending choice) runs the rules on their computer and sends the result. Draws and archive effects that trigger for the other player (Dark Altar, Graveyard) are done by that player's computer, right after the effect that caused them.
+- For now codes only work on the same computer or home network, or over the internet with port 47317 forwarded to the host. A join-code server comes next.
+- Cheating is not a priority (friends play). A modified game could lie about its own draws; a check can be added before ranked play.
+- If the other player disconnects, the game ends with a message. There is no Restart online.
 
 ## Decks and menu
 - Main menu: Play (pick a deck for each player) and Deck builder.

@@ -7,6 +7,13 @@ static var deck_names: Array = ["", ""]
 static var ai: Array = [false, true]
 static var ai_delay := 0.8
 
+## Online play (see Net): this computer's seat (0 = Player 1, white; 1 = Player 2, black),
+## who goes first, and how many cards the opponent's deck has.
+static var online := false
+static var seat := 0
+static var first := 0
+static var opp_deck_size := 30
+
 ## Neon accents players can pick (the only colours in the game).
 const ACCENTS := [["Cyan", Color("00f0ff")], ["Magenta", Color("ff2bd6")], ["Lime", Color("a6ff00")],
 	["Orange", Color("ff7a00")], ["Yellow", Color("fff200")], ["Red", Color("ff2b4e")],
