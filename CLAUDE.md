@@ -1,0 +1,16 @@
+# Card Board Game
+
+A 2D card game like Magic: The Gathering, but units fight on a chess-like grid board. Godot 4.8, GDScript.
+
+## Who and how
+- Built by a friend of the account owner, mostly by vibe coding. Explain choices briefly and flag anything that looks off.
+- Rules live in `docs/design.md`. Change the doc first, then the code.
+
+## Architecture
+- `scripts/rules/`: pure game logic (state, moves, validation). No nodes, no drawing. It must run headless so pass-and-play, online play and a computer opponent can share it.
+- `scenes/` and other `scripts/`: presentation and input only. They read state from the rules layer and send it player actions.
+- Mobile first (iOS), then Windows, Linux and Steam. Touch input; mouse emulates touch. Mobile renderer.
+
+## Checks
+- Headless load check: `godot --headless --path . --quit` must print no errors.
+- Rules tests: run headless scripts in `tests/` once they exist.

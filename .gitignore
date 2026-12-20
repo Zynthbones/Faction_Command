@@ -1,0 +1,6 @@
+.godot/
+/android/
+*.tmp
+export_presets.cfg.bak
+/build/
+.DS_Store
