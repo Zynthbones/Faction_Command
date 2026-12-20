@@ -107,7 +107,7 @@ Buildings
 ## Assumptions (confirmed 2026-12-19)
 1. Legend: blue = move, red = attack, both = both; O/X squares are jumps; arrows are slides blocked by pieces.
 2. "Adjacent" includes diagonals when playing a card next to a resource space.
-3. "As close as possible" after a non-kill: the nearest empty square to the target, preferring the one nearest where the attacker started. Any square counts, even ones it could not normally reach.
+3. "As close as possible" after a non-kill (updated 2026-12-20): an attacker already adjacent to the target does not move. Otherwise it moves to the empty square nearest the target, choosing first from squares it passed through (line attacks), then squares it could attack, then squares it could move to. Ties go to the square nearest where it started.
 4. There is an End turn button to give up leftover actions.
 5. Setup allows 1 to 3 cards (the doc says "may play any 3"). Action cards cannot be placed in setup.
 6. Turn 1 (the first player's first turn) has no draw.
@@ -125,7 +125,10 @@ Buildings
 - The AI is basic: it tries every legal action one step ahead and picks the best-scoring board (material, threats, resource spaces, cards). It can see its own deck order, a small cheat to fix later.
 - Balance runs: `godot --headless --path . -s res://tests/ai_match.gd -- 20 Vanguard Swarm` prints wins and average game length.
 
+## Confirmed (2026-12-20)
+- Buildings that say "Action -" (Canon, Ballista, Nest) are abilities.
+- Buildings have no defense unless their text says otherwise.
+- Only effects that say "may" can be skipped (Shadow Rebirth, Warband, Bricks and Roads, Dark Altar, Swap). "Up to" effects can stop early with Done. Making Waves must push at least one unit when any can be pushed.
+
 ## Open questions
-- Some buildings say "Action -" (Canon, Ballista, Nest). Read as "Ability -" unless told otherwise.
-- Do buildings have defense or hit points?
 - Balance pass after the basics are playable.

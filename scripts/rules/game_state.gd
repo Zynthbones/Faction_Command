@@ -507,7 +507,7 @@ func do_activate() -> bool:
 					continue
 				fire_done = true
 			pending.append({"kind": e[1], "player": current, "src": c, "card": p.card,
-				"picks": [], "data": {}, "optional": true})
+				"picks": [], "data": {}, "optional": false})   # actives are not optional (only "may" effects are)
 	_pump()
 	return true
 
@@ -533,6 +533,8 @@ func current_request() -> Dictionary:
 		return {}
 	req.player = e.player
 	req.title = _effect_name(e.get("card", ""), e.kind)
+	req.picked = e.picks.filter(func(x): return x is Vector2i)
+	req.src = e.get("src", Vector2i(-1, -1))
 	req.can_skip = e.get("optional", false)
 	req.can_cancel = e.get("refund", false) and e.picks.is_empty()
 	if not req.has("can_finish"):
@@ -737,7 +739,7 @@ func _request(e: Dictionary) -> Dictionary:
 			for c in e.data.pushable:
 				if not picks.has(c) and board.has(c):
 					opts.append(c)
-			return _cell_req("Making Waves: pick units to push away, then Done.", opts, true)
+			return _cell_req("Making Waves: pick units to push away, then Done.", opts, not picks.is_empty())
 		"bricks_step":
 			if picks.size() >= 1: return {}
 			var u := cell_of_piece(e.data.unit_id)
@@ -753,7 +755,7 @@ func _request(e: Dictionary) -> Dictionary:
 		"temple":
 			if picks.size() >= 1: return {}
 			var opts := board.keys().filter(func(c): return board[c].owner == me and _is_unit(board[c]) and board[c].wounded and not _cursed_adjacent(c))
-			return _cell_req("Temple: heal one wounded friendly unit?", opts)
+			return _cell_req("Temple: pick a wounded friendly unit to heal.", opts)
 		"mug_discard":
 			if picks.size() >= 1: return {}
 			return _opt_req("Mugging: pick a card to discard.", hands[me].map(func(id): return CardDB.get_card(id).name))
@@ -1360,7 +1362,7 @@ func _after_death(piece: Dictionary, cell: Vector2i, killer: Dictionary) -> void
 					pending.append({"kind": "guild_hall", "player": killer.owner, "src": c, "card": "guild_hall", "picks": [], "data": {}, "optional": false})
 		if piece.card == "hero":
 			pending.append({"kind": "save_the_day", "player": piece.owner, "src": cell, "card": "hero",
-				"picks": [], "data": {}, "optional": true})
+				"picks": [], "data": {}, "optional": false})
 	if piece.card == "ammo":
 		_log("The Ammo Stockpile explodes!")
 		pending.append({"kind": "explosion", "player": piece.owner, "src": cell, "card": "ammo", "picks": [], "data": {}})
@@ -1390,7 +1392,7 @@ func _move_piece(from: Vector2i, to: Vector2i, own_move: bool) -> void:
 					push_dir[n] = n - pc
 		if not pushable.is_empty():
 			pending.append({"kind": "making_waves", "player": piece.owner, "src": to, "card": "mariner",
-				"picks": [], "data": {"pushable": pushable, "push_dir": push_dir}, "optional": true})
+				"picks": [], "data": {"pushable": pushable, "push_dir": push_dir}, "optional": false})
 	if _is_unit(piece) and own_move and _adjacent_has(to, "bricks_roads", piece.owner):
 		pending.append({"kind": "bricks_step", "player": piece.owner, "src": to, "card": "bricks_roads",
 			"picks": [], "data": {"unit_id": piece.id}, "optional": true})
@@ -1413,7 +1415,7 @@ func _path(from: Vector2i, to: Vector2i) -> Array:
 func _on_played(cell: Vector2i) -> void:
 	var p: Dictionary = board[cell]
 	if p.card == "hero":
-		pending.append({"kind": "save_the_day", "player": p.owner, "src": cell, "card": "hero", "picks": [], "data": {}, "optional": true})
+		pending.append({"kind": "save_the_day", "player": p.owner, "src": cell, "card": "hero", "picks": [], "data": {}, "optional": false})
 	if p.card == "warrior" and not p.get("token", false):
 		pending.append({"kind": "warband", "player": p.owner, "src": cell, "card": "warrior", "picks": [], "data": {}, "optional": true})
 	if _is_unit(p) and phase == Phase.PLAY:
@@ -1428,7 +1430,7 @@ func _discard(player: int, id: String) -> void:
 	discards[player].append(id)
 	for c in board:
 		if board[c].owner == player and board[c].card == "temple":
-			pending.append({"kind": "temple", "player": player, "src": c, "card": "temple", "picks": [], "data": {}, "optional": true})
+			pending.append({"kind": "temple", "player": player, "src": c, "card": "temple", "picks": [], "data": {}, "optional": false})
 
 
 func _archive_add(player: int, n: int) -> void:
@@ -1444,21 +1446,53 @@ func _archive_add(player: int, n: int) -> void:
 		_log("P%d puts %d card(s) into the archive." % [player + 1, added])
 
 
-## After an attack that does not kill, the attacker ends as close to the target as it can.
+## After an attack that does not kill, the attacker moves as close to the target as it can.
+## It stays put if already adjacent. Candidate squares, in priority order: squares passed through
+## (line attacks), then squares it could attack, then squares it could move to. Ties go to the
+## square nearest the attacker's start.
 func _closest_empty_toward(from: Vector2i, target: Vector2i) -> Vector2i:
-	var best := from
-	var best_d := _dist(from, target)
-	var best_back := 0
-	for c in _all_cells():
-		if board.has(c) and c != from:
+	if _dist(from, target) <= 1:
+		return from
+	var path := _path(from, target)
+	path.erase(target)
+	var tiers := [path, _attack_reach(from), legal_moves(from)]
+	for tier in tiers:
+		var best := from
+		var best_d := _dist(from, target)
+		var best_back := 99
+		for c in tier:
+			if board.has(c):
+				continue
+			var d := _dist(c, target)
+			var back := _dist(c, from)
+			if d < best_d or (d == best_d and best != from and back < best_back):
+				best = c
+				best_d = d
+				best_back = back
+		if best != from:
+			return best
+	return from
+
+
+## Empty squares inside this unit's attack pattern (slides stop at the first piece).
+func _attack_reach(from: Vector2i) -> Array:
+	var out := []
+	var piece := piece_at(from)
+	if not _is_unit(piece):
+		return out
+	var flip := 1 if piece.owner == 0 else -1
+	for e in card_of(piece).pattern:
+		if e[0] == "m":
 			continue
-		var d := _dist(c, target)
-		var back := _dist(c, from)
-		if d < best_d or (d == best_d and back < best_back):
-			best = c
-			best_d = d
-			best_back = back
-	return best
+		var dir := Vector2i(e[2], e[3] * flip)
+		var c := from + dir
+		while in_bounds(c) and not board.has(c):
+			if not out.has(c):
+				out.append(c)
+			if e[1] == "j":
+				break
+			c += dir
+	return out
 
 
 func _own_unit_ready(from: Vector2i) -> bool:

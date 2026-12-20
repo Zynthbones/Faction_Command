@@ -16,6 +16,7 @@ func _init() -> void:
 	test_decks()
 	test_effects()
 	test_actions()
+	test_landing()
 	print("Rules tests: %s" % ("all passed" if failures == 0 else "%d failed" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -474,3 +475,22 @@ func test_actions() -> void:
 	g.hands[0] = ["smite"]
 	g.do_play(0); g.answer_cell(V(4, 4))
 	check(g.current == 0 and g.actions_left == 1, "hermit gains an action")
+
+
+func test_landing() -> void:
+	# Line attack that only wounds: land on the last square passed through, not beside it.
+	var g := board_game()
+	g._place("mariner", 0, V(3, 1)); g._place("bulwark", 1, V(3, 5)); g._place("templar", 1, V(6, 6))
+	g.do_attack(V(3, 1), V(3, 5))
+	check(g.piece_at(V(3, 4)).card == "mariner", "line attack lands on the path (D5)")
+	# Already adjacent: stay put.
+	g = board_game()
+	g._place("demon", 0, V(3, 3)); g._place("bulwark", 1, V(3, 4)); g._place("templar", 1, V(6, 6))
+	g.do_attack(V(3, 3), V(3, 4))
+	check(g.piece_at(V(3, 3)).card == "demon", "adjacent attacker does not move")
+	# Mariner's Making Waves cannot be skipped.
+	g = board_game()
+	g._place("mariner", 0, V(3, 1)); g._place("templar", 1, V(2, 2)); g._place("templar", 1, V(6, 6))
+	g.do_move(V(3, 1), V(3, 4))
+	var req := g.current_request()
+	check(not req.is_empty() and not req.can_skip and not req.can_finish, "making waves has no opt-out")

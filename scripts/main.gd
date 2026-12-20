@@ -435,7 +435,11 @@ func _refresh() -> void:
 	board.attacks = []
 	board.places = []
 	board.choices = []
+	board.picked = []
+	board.source = Vector2i(-1, -1)
 	if not req.is_empty():
+		board.picked = req.get("picked", [])
+		board.source = req.get("src", Vector2i(-1, -1))
 		if req.kind == "cell" and not ai_turn:
 			board.choices = req.options
 	else:

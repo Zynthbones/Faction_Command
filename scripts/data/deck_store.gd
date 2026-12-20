@@ -17,18 +17,21 @@ static func _deck(parts: Array) -> Array:
 		cards.append_array(_mono(p[0], p[1]))
 	return cards
 
-## Built-in decks. Units only for now, since building and action effects are not built yet.
+## Built-in decks: about 16 units, 6 buildings and 8 actions each.
 static func default_decks() -> Array:
 	return [
 		{"name": "Vanguard", "builtin": true, "cards": _deck([
-			["templar", 3], ["bulwark", 3], ["demon", 3], ["imperator", 3], ["mercenary", 3],
-			["architect", 3], ["machine", 3], ["mariner", 3], ["corrupted", 3], ["iterator", 3]])},
+			["templar", 3], ["bulwark", 3], ["imperator", 3], ["mercenary", 3], ["hero", 2], ["architect", 2],
+			["stronghold", 2], ["camp", 2], ["ammo", 2],
+			["smite", 2], ["heal", 2], ["shield", 2], ["explode", 2]])},
 		{"name": "Skirmishers", "builtin": true, "cards": _deck([
-			["aviator", 3], ["saint", 3], ["jester", 3], ["mariner", 3], ["machine", 3],
-			["mercenary", 3], ["gambler", 3], ["siege_engineer", 3], ["hermit", 3], ["archivist", 3]])},
+			["aviator", 3], ["mariner", 3], ["machine", 2], ["siege_engineer", 2], ["jester", 2], ["saint", 2], ["bombardier", 2],
+			["canon", 2], ["ballista", 2], ["bricks_roads", 2],
+			["slide", 2], ["swap", 2], ["banish", 2], ["smite", 2]])},
 		{"name": "Swarm", "builtin": true, "cards": _deck([
-			["broodlord", 3], ["hornet", 3], ["iterator", 3], ["corrupted", 3], ["demon", 3],
-			["jester", 3], ["siege_engineer", 3], ["gambler", 3], ["templar", 3], ["archivist", 3]])},
+			["broodlord", 3], ["hornet", 3], ["warrior", 3], ["corrupted", 2], ["iterator", 2], ["demon", 2], ["gambler", 2],
+			["nest", 3], ["dark_altar", 2], ["graveyard", 2],
+			["mugging", 2], ["explode", 2], ["arson", 2]])},
 	]
 
 static func load_user_decks() -> Array:

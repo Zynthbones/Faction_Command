@@ -17,6 +17,8 @@ var moves: Array = []
 var attacks: Array = []
 var places: Array = []
 var choices: Array = []
+var picked: Array = []          # squares already chosen for the current effect
+var source := Vector2i(-1, -1)  # the piece whose effect is being resolved
 const CHOICE_COLOR := Color(0.8, 0.35, 1.0, 0.55)
 
 func cell_size() -> float:
@@ -64,6 +66,14 @@ func _draw() -> void:
 		draw_rect(cell_rect(c).grow(-3), Color("d68cff"), false, 4.0)
 	for c in game.board:
 		_draw_piece(c, game.board[c], font, cs)
+	if GameState.in_bounds(source):
+		draw_rect(cell_rect(source).grow(-2), Color("d68cff"), false, 6.0)
+	for i in picked.size():
+		var r := cell_rect(picked[i])
+		draw_rect(r.grow(-2), Color("00e5ff"), false, 6.0)
+		var dot := r.position + Vector2(r.size.x - cs * 0.16, cs * 0.16)
+		draw_circle(dot, cs * 0.13, Color("00e5ff"))
+		draw_string(font, dot + Vector2(-cs * 0.05, cs * 0.06), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, int(cs * 0.16), Color.BLACK)
 	if GameState.in_bounds(selected):
 		draw_rect(cell_rect(selected).grow(-2), Color("ffd400"), false, 6.0)
 
