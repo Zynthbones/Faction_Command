@@ -69,6 +69,7 @@ Buildings (lower and squarer): Bricks and Roads (stacked bricks), Library (stand
 - Hovering a card pops it up out of the hand, slides it a little toward the centre, and stretches it into a tall octagon (more height than width) with the icon the same size, adding offense and defense. It drops back when the pointer leaves. The selected card has a thick accent edge.
 - The opponent's hand shows as face-down octagons in their colour above the board: the right count, never which cards.
 - UI buttons shrink a little while pressed.
+- Drop-shadow borders: buttons, panels and cards get a second border offset 4 px down-right, drawn behind them so only the shadow side shows. It is filled with the same slowly drifting checker as wounded cracks: both accents on UI, the owner's accent and soft white on cards (scripts/ui/shadow_edge.gd).
 - Selecting a card shows its piece slowly turning beside the description.
 
 ## Input

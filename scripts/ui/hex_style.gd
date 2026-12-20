@@ -20,13 +20,17 @@ func _init(p_fill := Color(0.12, 0.12, 0.13), p_edge := Color(0.9, 0.9, 0.9), p_
 	content_margin_bottom = margin * 0.6
 
 
-func _draw(to_canvas_item: RID, rect: Rect2) -> void:
-	var c := minf(cut, minf(rect.size.x, rect.size.y) / 2.0)
+static func points(rect: Rect2, p_cut: float) -> PackedVector2Array:
+	var c := minf(p_cut, minf(rect.size.x, rect.size.y) / 2.0)
 	var p := rect.position
 	var s := rect.size
-	var pts := PackedVector2Array([
+	return PackedVector2Array([
 		p + Vector2(c, 0), p + Vector2(s.x - c, 0), p + Vector2(s.x, c), p + Vector2(s.x, s.y - c),
 		p + Vector2(s.x - c, s.y), p + Vector2(c, s.y), p + Vector2(0, s.y - c), p + Vector2(0, c)])
+
+
+func _draw(to_canvas_item: RID, rect: Rect2) -> void:
+	var pts := points(rect, cut)
 	if fill.a > 0.0:
 		RenderingServer.canvas_item_add_polygon(to_canvas_item, pts, PackedColorArray([fill]))
 	if edge_width > 0.0 and edge.a > 0.0:

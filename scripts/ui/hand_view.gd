@@ -93,19 +93,34 @@ class OppHand:
 	var player := 1
 	const R := 28.0
 
+	var _shadow: ShadowEdge
+
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func _draw() -> void:
+	func _ready() -> void:
+		_shadow = ShadowEdge.new()
+		_shadow.player = player
+		_shadow.shape_fn = _shapes
+		add_child(_shadow)
+
+	func _shapes() -> Array:
+		var out := []
 		var n := count - in_flight
 		if n <= 0:
-			return
+			return out
 		var step := minf(R * 1.5, (size.x - R * 2.0) / maxf(1.0, n - 1))
-		var fill := Board3D._team(player)
-		var edge := Board3D._team(1 - player)
 		for i in n:
 			var c := Vector2(size.x / 2.0 + (i - (n - 1) / 2.0) * step, size.y / 2.0)
-			var pts := CardFace.octagon(c, R * 2.0, R * 2.0)
+			out.append(CardFace.octagon(c, R * 2.0, R * 2.0))
+		return out
+
+	func _draw() -> void:
+		if _shadow != null:
+			_shadow.player = player
+		var fill := Board3D._team(player)
+		var edge := Board3D._team(1 - player)
+		for pts: PackedVector2Array in _shapes():
 			draw_colored_polygon(pts, fill)
 			var loop := pts.duplicate()
 			loop.append(pts[0])

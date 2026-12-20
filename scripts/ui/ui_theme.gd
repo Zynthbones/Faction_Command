@@ -38,14 +38,17 @@ static func make(accent := Color("00f0ff")) -> Theme:
 	return t
 
 
-## Buttons shrink a little while held down. Call once per screen; it hooks every Button
-## added to the tree from then on.
+## Buttons shrink a little while held down, and buttons and panels get a drifting drop-shadow
+## border. Call once per screen; it hooks every Button and PanelContainer added from then on.
 static func add_press_feedback(tree: SceneTree) -> void:
 	if not tree.node_added.is_connected(_on_node_added):
 		tree.node_added.connect(_on_node_added)
 
 
 static func _on_node_added(n: Node) -> void:
+	if (n is Button or n is PanelContainer) and not n.has_meta("shadow_edge") and not (n is ShadowEdge):
+		n.set_meta("shadow_edge", true)
+		n.add_child.call_deferred(ShadowEdge.new())
 	if n is Button and not n.has_meta("press_fx"):
 		var b: Button = n
 		b.set_meta("press_fx", true)

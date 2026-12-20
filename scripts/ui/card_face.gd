@@ -39,6 +39,12 @@ func _ready() -> void:
 	mouse_entered.connect(_hover.bind(true))
 	mouse_exited.connect(_hover.bind(false))
 	z_index = 1 if selected else 0
+	var se := ShadowEdge.new()
+	se.player = player
+	se.shape_fn = func() -> Array:
+		var r := _shape_rect()
+		return [octagon(r.get_center(), r.size.x, r.size.y)]
+	add_child(se)
 
 
 func _hover(on: bool) -> void:
