@@ -13,6 +13,7 @@ Rules live in `design.md`, looks in `visual-design.md`, commands in `../CLAUDE.m
 
 ## Setup
 - Godot 4.8, GDScript. Played on a Mac so far (Cmd+B).
+- On Eric's Mac the synced copy is `~/Personal/Jackson/Faction Command/card-board-game`. Open that one in Godot. Anything in `old/` next to it is an outdated download.
 - After adding a script with `class_name`, run `godot --headless --path . --import`.
 - Targets: iOS landscape first, then Windows, Linux and Steam. Online play grows later.
 
