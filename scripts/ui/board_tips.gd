@@ -1,8 +1,7 @@
 class_name BoardTips
 extends Node
-## Tooltips for the board itself. Rest the pointer on a piece, a highlighted square or a resource
-## space (or touch and hold it) to see what it means: offense and defense, moves and attacks,
-## and what an attack there would do.
+## Tooltips for the board itself. Rest the pointer on (or touch and hold) an empty highlighted
+## square or resource space to see what it means. Pieces have no tips: select one to see its card.
 
 const HOVER_TIME := 0.55
 const HOLD_TIME := 0.45
@@ -70,7 +69,6 @@ func _reset() -> void:
 func text_for(c: Vector2i) -> String:
 	var g: GameState = board.game
 	var lines: Array[String] = []
-	var src := board.selected
 	var mark := ""
 	if board.attacks.has(c) and board.moves.has(c):
 		mark = "Six-point star: this unit can move here or attack here."
@@ -86,61 +84,12 @@ func text_for(c: Vector2i) -> String:
 		if board.armed == c:
 			mark += " Tap again (or right click) to confirm."
 		lines.append(mark)
-	var p := g.piece_at(c)
-	if board.attacks.has(c) and GameState.in_bounds(src) and not g.piece_at(src).is_empty():
-		lines.append(_attack_outcome(src, c))
-	if not p.is_empty():
-		lines.append(_piece_text(c, p))
+	if not g.piece_at(c).is_empty():
+		return ""   # no tips on pieces (Eric, 2026-12-20): select one to see its card instead
+	if board.attacks.has(c):
+		lines.append("Shells this empty square: every unit next to it (not diagonally) is hit at 3.")
 	elif GameState.RESOURCE_SPACES.has(c):
 		lines.append(HelpText.tip("resource space"))
 	if lines.is_empty():
 		return ""
 	return "\n\n".join(lines)
-
-
-func _piece_text(c: Vector2i, p: Dictionary) -> String:
-	var g: GameState = board.game
-	var card := g.card_of(p)
-	var who := "Your" if p.owner == board.acting else ("White's" if p.owner == 0 else "Black's")
-	var s := "[b]%s %s[/b]" % [who, card.name]
-	if card.type == "building":
-		s += " (building)\nNo base and no defense: any attack destroys it unless its text says otherwise."
-	else:
-		var d := g.effective_def(c)
-		s += "\nOffense %d: %s.\nDefense %d: its base has %d sides (defense + 2)%s." % [card.off, _dots_word(card.off), d, card.def + 2,
-			"" if d == card.def else "; the base shows its printed %d" % card.def]
-		if p.get("wounded", false):
-			s += "\nWounded: any attack kills it."
-		if card.type == "unit" and not GameState.in_bounds(board.selected):
-			s += "\nIts move pattern is projected on the board: hexagons move, triangles attack, stars both. Lines are slides."
-	if p.get("token", false):
-		s += "\nDotted border: a created piece. It does not count for winning."
-	if GameState.RESOURCE_SPACES.has(c):
-		s += "\nStands on a resource space."
-	return s
-
-
-func _dots_word(off: int) -> String:
-	match off:
-		0: return "its shading is tiny points"
-		1: return "its shading dots are plain dots"
-		2: return "its shading dots are short lines"
-		3: return "its shading dots are triangles"
-		_: return "its shading dots are %d-point stars" % off
-
-
-func _attack_outcome(src: Vector2i, target: Vector2i) -> String:
-	var g: GameState = board.game
-	var a := g.piece_at(src)
-	var t := g.piece_at(target)
-	if t.is_empty():
-		return "Shells this empty square: every unit next to it (not diagonally) is hit at 3."
-	var off: int = g.card_of(a).off + g._ammo_bonus(src, a.owner)
-	if g.card_of(t).type == "building":
-		return "Buildings have no defense, so this attack usually destroys it."
-	if t.get("wounded", false):
-		return "It is already wounded, so this attack kills it."
-	var d := g.effective_def(target)
-	if off > d:
-		return "Offense %d is higher than defense %d: this attack kills it." % [off, d]
-	return "Offense %d is not higher than defense %d: this attack only wounds it." % [off, d]

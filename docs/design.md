@@ -24,6 +24,7 @@ Each unit has a 5x5 pattern centred on itself. "Forward" is toward the opponent,
 ## Setup
 - Who goes first is random (coin flip).
 - Starting hand: 5. Each player places 1 to 3 unit or building cards from hand anywhere in their first two rows. Action cards cannot be placed in setup.
+- Players take turns placing one card at a time, the coin-flip winner first (changed 2026-12-20). Instead of placing, a player who has placed at least one card may press Done; from then on the other player places alone. A player stops automatically after 3. A player with no unit or building in hand can press Done without placing. Play starts when both are done.
 
 ## Turn structure
 There is no draw at the start of the turn.

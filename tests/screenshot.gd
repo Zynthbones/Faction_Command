@@ -11,8 +11,9 @@ func _init() -> void:
 	main.intro = false
 	g.new_game(DeckStore.default_decks()[2].cards, DeckStore.default_decks()[0].cards, 7)
 	g.hands = [["broodlord", "hornet", "library"], ["templar", "bulwark", "demon"]]
-	g.setup_place(0, Vector2i(1, 1)); g.setup_place(0, Vector2i(3, 1)); g.setup_done()
-	g.setup_place(0, Vector2i(1, 5)); g.setup_place(0, Vector2i(3, 5)); g.setup_place(0, Vector2i(5, 6)); g.setup_done()
+	g.setup_place(0, Vector2i(1, 1)); g.setup_place(0, Vector2i(1, 5))
+	g.setup_place(0, Vector2i(3, 1)); g.setup_place(0, Vector2i(3, 5))
+	g.setup_done(); g.setup_place(0, Vector2i(5, 6))
 	main._shown_player = 0
 	g.do_ability(Vector2i(1, 1), "go_my_creatures")
 	g.answer_cell(Vector2i(2, 2))
