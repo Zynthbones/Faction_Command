@@ -38,10 +38,7 @@ var _rulebook: Rulebook
 
 func _ready() -> void:
 	theme = UiTheme.make()
-	var bg := ColorRect.new()
-	bg.color = UiTheme.BG
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	add_child(Backdrop.new())
 	pages.home = _build_home()
 	pages.play = _build_play()
 	pages.decks = _build_deck_list()

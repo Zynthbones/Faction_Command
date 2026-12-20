@@ -43,6 +43,10 @@ Buildings (lower and squarer): Bricks and Roads (stacked bricks), Library (stand
 - The light only sets the shadows' direction. It orbits very slowly above the board and briefly speeds up for a few degrees at each turn end.
 - The board tilts and shifts a few degrees toward the cursor (touch: toward the last tap) to sell the 3D.
 
+## Background
+- A slow "halftone tide": grey halftone dots swell and shrink in straight diagonal bands behind the board and menus.
+- Every so often a band of light sweeps across and tints the dots in one player's accent, alternating between the two players' colours.
+
 ## Highlights
 - Move, attack and both icons (hexagons, triangles, six-point stars) and slide lines are monochrome: the acting player's colour (white or black) with an opposite-colour edge. Choices, picked targets and the selection use the accent.
 - Moves are hexagons, attacks are triangles, squares that are both get a six-point star. Choices use the accent colour.

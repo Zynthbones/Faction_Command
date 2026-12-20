@@ -56,8 +56,8 @@ func _ready() -> void:
 	add_child(_vp)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color(0.14, 0.14, 0.15)
+	env.environment.background_mode = Environment.BG_CLEAR_COLOR
+	_vp.transparent_bg = true      # the moving Backdrop shows through around the board
 	# No ambient light: the board shader uses the light only to find shadows.
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color.BLACK
