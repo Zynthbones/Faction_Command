@@ -72,8 +72,8 @@ func _draw_piece(c: Vector2i, piece: Dictionary, font: Font, cs: float) -> void:
 		draw_circle(r.get_center(), r.size.x / 2.0, col)
 	if piece.wounded:
 		draw_line(r.position, r.end, Color.BLACK, 6.0)
-	var name_size := int(cs * 0.2)
-	draw_string(font, Vector2(r.position.x, r.get_center().y), card.name.left(7), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, name_size, Color.WHITE)
+	var name_size := int(cs * 0.16)
+	draw_string(font, Vector2(r.position.x, r.get_center().y), card.name.left(10), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, name_size, Color.WHITE)
 	if card.type == "unit":
 		draw_string(font, Vector2(r.position.x, r.get_center().y + name_size * 1.2), "%d/%d" % [card.off, card.def], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, name_size, Color.WHITE)
 	var arrow := "^" if piece.owner == 0 else "v"

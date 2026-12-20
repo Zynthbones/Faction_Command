@@ -240,7 +240,7 @@ func _show_piece(c: Vector2i) -> void:
 
 
 func _show_card(card: Dictionary, wounded: bool, owner: int = -1) -> void:
-	var s := "[b]%s, %s[/b]\n" % [card.name, card.title]
+	var s := "[b]%s[/b]  (%s)\n" % [card.name, card.title]
 	if owner >= 0:
 		s += "Player %d%s\n" % [owner + 1, "  (wounded)" if wounded else ""]
 	if card.type == "unit":

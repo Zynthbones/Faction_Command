@@ -31,45 +31,45 @@ func test_patterns() -> void:
 		for e in c.pattern:
 			check(e.size() == 4 and e[0] in ["m", "a", "b"] and e[1] in ["j", "s"], "pattern shape for " + id)
 	var g := fresh()
-	g._place("hado", 0, Vector2i(3, 3))           # rook-like slider
-	g._place("hado", 0, Vector2i(3, 5))           # own piece blocks
-	g._place("deus", 1, Vector2i(5, 3))           # enemy blocks and can be attacked
+	g._place("mariner", 0, Vector2i(3, 3))           # rook-like slider
+	g._place("mariner", 0, Vector2i(3, 5))           # own piece blocks
+	g._place("templar", 1, Vector2i(5, 3))           # enemy blocks and can be attacked
 	var m := g.legal_moves(Vector2i(3, 3))
 	check(m.has(Vector2i(3, 4)) and not m.has(Vector2i(3, 5)) and not m.has(Vector2i(3, 6)), "slide stops before own piece")
 	check(m.has(Vector2i(4, 3)) and not m.has(Vector2i(6, 3)), "slide stops at enemy")
 	check(g.legal_attacks(Vector2i(3, 3)) == [Vector2i(5, 3)], "slider attacks first enemy only")
 	# player 2 patterns are flipped: Doc slides forward = downward for P2
-	g._place("doc", 1, Vector2i(0, 6))
+	g._place("corrupted", 1, Vector2i(0, 6))
 	check(g.legal_moves(Vector2i(0, 6)).has(Vector2i(0, 4)), "P2 forward is down")
 
 func test_attack_rules() -> void:
 	var g := fresh()
-	g._place("arsenic", 0, Vector2i(3, 3))   # 3 off
-	g._place("frog", 1, Vector2i(3, 4))      # 4 def
-	g._place("deus", 1, Vector2i(6, 6))      # keeps P2 alive
+	g._place("demon", 0, Vector2i(3, 3))   # 3 off
+	g._place("bulwark", 1, Vector2i(3, 4))      # 4 def
+	g._place("templar", 1, Vector2i(6, 6))      # keeps P2 alive
 	check(g.do_attack(Vector2i(3, 3), Vector2i(3, 4)), "attack allowed")
 	check(g.piece_at(Vector2i(3, 4)).wounded, "off <= def wounds")
-	check(g.piece_at(Vector2i(3, 3)).card == "arsenic", "non-kill: attacker already adjacent stays")
+	check(g.piece_at(Vector2i(3, 3)).card == "demon", "non-kill: attacker already adjacent stays")
 	g.current = 0
 	g.actions_left = 1
 	check(g.do_attack(Vector2i(3, 3), Vector2i(3, 4)), "second attack allowed")
-	check(g.piece_at(Vector2i(3, 4)).card == "arsenic", "kill: attacker moves into target space")
-	check(g.discards[1].has("frog"), "killed card goes to discard")
+	check(g.piece_at(Vector2i(3, 4)).card == "demon", "kill: attacker moves into target space")
+	check(g.discards[1].has("bulwark"), "killed card goes to discard")
 
 	var g2 := fresh()
-	g2._place("zynth", 0, Vector2i(0, 0))    # 3 off vs 2 def kills outright
-	g2._place("igneo", 1, Vector2i(2, 2))
+	g2._place("mercenary", 0, Vector2i(0, 0))    # 3 off vs 2 def kills outright
+	g2._place("imperator", 1, Vector2i(2, 2))
 	g2.do_attack(Vector2i(0, 0), Vector2i(2, 2))
 	check(g2.phase == GameState.Phase.OVER and g2.winner == 0, "no units left = loss")
 
 func test_play_rules() -> void:
 	var g := fresh()
-	g.hands[0] = ["deus"]
+	g.hands[0] = ["templar"]
 	check(g.playable_cells(0).is_empty(), "no unit on resource space = cannot play")
-	g._place("hado", 0, Vector2i(1, 1))      # B2
+	g._place("mariner", 0, Vector2i(1, 1))      # B2
 	var cells := g.playable_cells(0)
 	check(cells.size() == 8 and cells.has(Vector2i(0, 0)), "play adjacent to held resource space")
-	g._place("hado", 1, Vector2i(6, 6))
+	g._place("mariner", 1, Vector2i(6, 6))
 	check(g.do_play(0, Vector2i(2, 2)), "play unit")
 	check(g.current == 1, "turn passes when actions run out")
 	g.hands[1] = ["smite", "heal", "quake"]

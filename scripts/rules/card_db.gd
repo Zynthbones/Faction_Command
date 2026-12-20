@@ -44,8 +44,8 @@ static func unit_ids_with_patterns() -> Array:
 			ids.append(id)
 	return ids
 
-static func _unit(id: String, name: String, title: String, def: int, off: int, text: String, pattern: Array, notes := "") -> void:
-	_cards[id] = {"id": id, "type": "unit", "name": name, "title": title, "def": def, "off": off,
+static func _unit(id: String, name: String, def: int, off: int, text: String, pattern: Array, notes := "") -> void:
+	_cards[id] = {"id": id, "type": "unit", "name": name, "title": "Unit", "def": def, "off": off,
 		"text": text, "pattern": pattern, "notes": notes}
 
 static func _building(id: String, name: String, text: String) -> void:
@@ -58,70 +58,67 @@ static func _action(id: String, name: String, text: String) -> void:
 
 static func _build() -> void:
 	# ---------------- Units ----------------
-	_unit("zynth", "Zynth", "Mercenary", 2, 3,
+	_unit("mercenary", "Mercenary", 2, 3,
 		"Ability - Sky Charge: Move 4 tiles in any cardinal direction, jumping any pieces.\nPassive - Love of the Game: on kill within 2 spaces, do not move. On kill while wounded, this unit loses wounded.",
-		_pat([_p("m","j",ORTHO), _p("m","j",[[2,2],[2,-2],[-2,2],[-2,-2]]), _p("a","s",DIAG)]),
-		"Drawing unclear: red diagonal arrows end on blue O squares. Read as diagonal attack slides plus 2-square diagonal jump moves.")
-	_unit("frog", "Frog", "Bulwark", 4, 1,
+		_pat([_p("m","j",ORTHO), _p("m","j",[[2,2],[2,-2],[-2,2],[-2,-2]]), _p("a","s",DIAG)]))
+	_unit("bulwark", "Bulwark", 4, 1,
 		"Ability - Clumsy Reposition: move one space right or left, and set this unit's toughness to 1 until your next turn.",
 		_pat([_p("a","j",[[1,1],[-1,1],[1,0],[-1,0],[1,-1],[-1,-1]]), _p("b","s",[[0,1],[0,-1]])]))
-	_unit("igneo", "Igneo", "Imperator", 2, 2,
+	_unit("imperator", "Imperator", 2, 2,
 		"Ability - Forward March!: move any number of friendly units one space forward.",
 		_pat([_p("a","j",DIAG), _p("b","j",[[0,1],[0,-1]]), _p("b","s",[[1,0],[-1,0]])]))
-	_unit("arsenic", "Arsenic", "Demon", 2, 3,
-		"Ability - Warden Scream: Pick a cardinal direction. The first unit or building along that direction takes an attack at 1 Offense. This does not move the Demon.",
+	_unit("demon", "Demon", 2, 3,
+		"Ability - Warden Scream: Pick a cardinal direction. The first unit or building along that direction takes an attack at 1 Offense. This does not move this unit.",
 		_pat([_p("a","j",KING), _p("m","j",KNIGHT)]))
-	_unit("brand", "Brand", "Archivist", 2, 1,
-		"Ability - Dark Magic: select a space in front of this unit. That space and every orthogonally adjacent space take an attack at 1 offense. This does not move the Archivist.\nPassive - Librarian: when you would add a card to your archive, instead add two. This card is also a library, but doesn't add cards to your archive at the start of your turn.",
+	_unit("archivist", "Archivist", 2, 1,
+		"Ability - Dark Magic: select a space in front of this unit. That space and every orthogonally adjacent space take an attack at 1 offense. This does not move this unit.\nPassive - Librarian: when you would add a card to your archive, instead add two. This card is also a library, but doesn't add cards to your archive at the start of your turn.",
 		_pat([_p("a","j",[[0,1],[0,-1]]), _p("m","j",DIAG), _p("b","j",[[2,0],[-2,0]])]))
-	_unit("doc", "Doc", "Corrupted", 1, 3,
+	_unit("corrupted", "Corrupted", 1, 3,
 		"Passive - Skulk Rebirth: when this unit would die, you may instead discard a card to place this unit on any space on the first rank of your side of the board.",
-		_pat([_p("m","s",[[0,1],[-1,1],[1,1]]), _p("m","j",[[-1,0],[1,0],[0,-1]]), _p("a","s",[[-1,-1],[0,-1],[1,-1]])]),
-		"Drawing unclear: the three red arrows point straight down. Read as attack slides backward (back-left, back, back-right).")
-	_unit("figus", "Figus", "Gambler", 1, 1,
+		_pat([_p("m","s",[[0,1],[-1,1],[1,1]]), _p("m","j",[[-1,0],[1,0],[0,-1]]), _p("a","s",[[-1,-1],[0,-1],[1,-1]])]))
+	_unit("gambler", "Gambler", 1, 1,
 		"Active - Roll the Dice: Name a card type (action, building, unit). Then draw a card. If it matches, gain an action and keep it. If not, discard it.",
 		_pat([_p("m","j",[[0,1],[0,-1],[2,1],[-2,1],[2,0],[-2,0],[2,-1],[-2,-1]]), _p("a","j",[[1,1],[-1,1],[1,0],[-1,0],[1,-1],[-1,-1]])]))
-	_unit("deus", "Deus", "Templar", 3, 2,
+	_unit("templar", "Templar", 3, 2,
 		"Passive - The Crusade Train Has No Brakes: on kill with this unit, gain an action.",
 		_pat([_p("m","j",[[0,2],[0,1],[0,-1],[0,-2],[1,0],[-1,0],[2,0],[-2,0]]), _p("a","j",DIAG)]))
-	_unit("hado", "Hado", "Mariner", 3, 2,
+	_unit("mariner", "Mariner", 3, 2,
 		"Passive - Making Waves: when this piece moves, any chosen units adjacent to a space moved through are moved one space away.",
 		_pat([_p("b","s",ORTHO)]))
-	_unit("dawn", "Dawn", "Saint", 2, 1,
+	_unit("saint", "Saint", 2, 1,
 		"Active - Soothing Snowfall: choose up to 3 friendly units within 2 spaces. These units are Healed.",
 		_pat([_p("b","s",DIAG)]))
-	_unit("goob", "Goob", "Jester", 2, 2,
+	_unit("jester", "Jester", 2, 2,
 		"Active - Practical Joke: target unit within 3 spaces moves one space in any direction.",
 		_pat([_p("a","s",[[-1,1],[1,1],[0,-1]]), _p("m","s",[[0,1],[-1,-1],[1,-1]])]))
-	_unit("youun", "Youun", "Broodlord", 2, 3,
+	_unit("broodlord", "Broodlord", 2, 3,
 		"Active - Go, My Creatures: create two bugs in spaces adjacent to this unit.",
 		_pat([_p("m","j",KNIGHT), _p("a","j",ORTHO)]))
-	_unit("megabee", "MegaBee", "Hero", 2, 2,
-		"Passive - Save the Day: when played or killed, this unit activates Sweeping Attack for free.\nActive - Sweeping Attack: make up to 3 attacks at 1 offense against any target within 1 space. This does not move the hero.",
+	_unit("hero", "Hero", 2, 2,
+		"Passive - Save the Day: when played or killed, this unit activates Sweeping Attack for free.\nActive - Sweeping Attack: make up to 3 attacks at 1 offense against any target within 1 space. This does not move this unit.",
 		[], "No movement drawing in the doc. Left out of test decks until one is given.")
-	_unit("red", "Red", "Machine", 3, 1,
+	_unit("machine", "Machine", 3, 1,
 		"Active - Railgun: pick a cardinal direction. At the end of your opponent's next turn, the first unit or building in that direction takes an attack at 4 offense.",
 		_pat([_p("b","s",KING)]))
-	_unit("kanski", "Kanski", "Flygal", 1, 1,
-		"Active - Bombing Run: activate while on an edge of the board. Move in a cardinal direction until stopped by a board edge, jumping pieces. Any hostile piece moved over is attacked at 1 offense. This attack does not move the Flygal.",
+	_unit("aviator", "Aviator", 1, 1,
+		"Active - Bombing Run: activate while on an edge of the board. Move in a cardinal direction until stopped by a board edge, jumping pieces. Any hostile piece moved over is attacked at 1 offense. This attack does not move this unit.",
 		_pat([_p("m","j",[[2,2],[0,2],[-2,2],[2,0],[-2,0],[2,-2],[0,-2],[-2,-2]]), _p("b","j",DIAG)]))
-	_unit("adam", "Adam", "Iterator", 1, 2,
+	_unit("iterator", "Iterator", 1, 2,
 		"Passive - Well-Calculated Advice: adjacent friendly units can choose to move and attack as though they were a chess knight.",
 		_pat([_p("a","j",[[2,2],[0,2],[-2,2],[2,0],[-2,0],[2,-2],[0,-2],[-2,-2]]), _p("b","j",KING)]))
-	_unit("cor", "Cor", "Radiant", 3, 1,
+	_unit("radiant", "Radiant", 3, 1,
 		"Passive - Visionary: adjacent buildings cannot be destroyed.\nActive - Architect: play up to 3 building cards from your hand in spaces adjacent to this unit.",
 		_pat([_p("m","j",[[0,2],[0,-2],[2,0],[-2,0],[0,-1]]), _p("a","j",DIAG), _p("b","j",[[0,1],[1,0],[-1,0]])]))
-	_unit("mind", "Mind", "Engineer", 2, 1,
+	_unit("engineer", "Engineer", 2, 1,
 		"Active - More Dakka: create a canon or ballista within 2 spaces of this unit.",
 		_pat([_p("m","j",[[1,1],[-1,1],[2,1],[-2,1],[1,-1],[-1,-1],[2,-1],[-2,-1]]), _p("a","j",[[1,0],[-1,0]])]))
-	_unit("zote", "Zote", "Cryptid", 3, 0,
+	_unit("cryptid", "Cryptid", 3, 0,
 		"Ability - Arcane Interest: when an action card targets a unit, space or building within 2 spaces of this unit, gain an action.",
-		_pat([_p("m","j",[[1,0],[-1,0],[2,0],[-2,0],[2,1],[-2,1],[2,2],[-2,2],[2,-1],[-2,-1],[2,-2],[-2,-2]])]),
-		"Doc gives no offense. Drawing unclear: blue arrows run up and down the outer columns. Read as moves to those outer-column squares.")
-	_unit("curious", "Curious", "Hornet", 1, 3,
+		_pat([_p("m","j",[[1,0],[-1,0],[2,0],[-2,0],[2,1],[-2,1],[2,2],[-2,2],[2,-1],[-2,-1],[2,-2],[-2,-2]])]))
+	_unit("hornet", "Hornet", 1, 3,
 		"Ability - Bug Bomb: target friendly bug dies, and every orthogonally adjacent target takes an attack at 1 offense. If this kills a bug, they repeat this attack from their space.\nPassive - Feed the Swarm: on kill, this unit spawns a friendly bug in the killed target's space.",
 		_pat([_p("m","j",KNIGHT), _p("a","j",[[0,1],[0,2],[0,-1],[0,-2]]), _p("b","j",DIAG)]))
-	_unit("bug", "Bug", "Token", 1, 1,
+	_unit("bug", "Bug", 1, 1,
 		"Token. Moves orthogonally one space and attacks diagonally one space.",
 		_pat([_p("m","j",ORTHO), _p("a","j",DIAG)]))
 

@@ -22,7 +22,15 @@ Each unit has a 5x5 pattern centred on itself. "Forward" is toward the opponent,
 2. Take 1 action. Discard up to 2 cards from hand for 1 extra action each.
 3. The turn ends when you are out of actions (or you press End turn).
 
-Actions: move a unit; attack with a unit; draw a card; use one unit's or building's **ability**; play a card; **activate** all your "Active" effects at once.
+An action can:
+- move a unit
+- attack with a unit
+- draw a card
+- play a card
+- **activate**: trigger every "Active" effect on all your units and buildings at once
+- use one unit's or building's **ability** (each ability costs its own action)
+
+Card wording: "Ability" = costs one action to use, one card at a time. "Active" = fires for every friendly card together when you spend an action to activate. "Passive" = always on or triggers by itself.
 
 ## Attacks
 - Offense higher than the target's defense, or the target is already wounded: the target dies and goes to its owner's discard pile.
@@ -48,6 +56,10 @@ Actions: move a unit; attack with a unit; draw a card; use one unit's or buildin
 - Playing units on resource spaces. Pass-and-play screen with placeholder visuals.
 - Test decks are random units only. Abilities, buildings and action effects are not built yet.
 
+## Confirmed (2026-12-19)
+- Cards go by their title only (no personal names). Flygal is renamed Aviator.
+- Mercenary attacks further than it moves. Corrupted attacks backward (from behind the opponent). Cryptid has no offense and moves along the outer columns.
+
 ## Assumptions made (please confirm or correct)
 1. Legend: blue = move, red = attack, both = both; O/X squares are jumps; arrows are slides blocked by pieces.
 2. "Adjacent" includes diagonals when playing a card next to a resource space.
@@ -58,9 +70,7 @@ Actions: move a unit; attack with a unit; draw a card; use one unit's or buildin
 7. Buildings have no defense in the doc, so how they are destroyed is open.
 
 ## Open questions
-- Ability vs Active: is "Ability" one action for one unit, and "Active" everything that fires together with the "activate all" action? The doc also says "Action -" on some buildings.
-- MegaBee has no movement drawing. Radi, Enxor, Yeetman and Echo have no stats or text.
-- Unclear drawings: Zynth (diagonal arrows ending on O squares), Doc (three red arrows pointing straight back), Zote (arrows up and down the outer columns, and no offense given).
+- Some buildings say "Action -" (Canon, Ballista, Nest). Read as "Ability -" unless told otherwise.
+- The Hero has no movement drawing. Four more units in the old doc have only placeholder names and no stats or text.
 - Do buildings have defense or hit points?
-- Card names are friends' usernames: new names to come.
 - Balance pass after the basics are playable.
