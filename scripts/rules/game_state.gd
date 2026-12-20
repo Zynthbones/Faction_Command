@@ -460,6 +460,71 @@ func abilities_at(c: Vector2i) -> Array:
 	return out
 
 
+## Enemy pieces the piece on c could hurt on its owner's next turn: normal attacks plus
+## damaging abilities and Actives, and a Machine's charged shot. For the threat quiver.
+func threats_from(c: Vector2i) -> Array:
+	var p := piece_at(c)
+	if p.is_empty():
+		return []
+	var me: int = p.owner
+	var hit := {}       # cells that could take an attack
+	if _is_unit(p):
+		for t in legal_attacks(c):
+			hit[t] = true
+	match p.card:
+		"bombardier":
+			for t in legal_attacks(c) + legal_attacks(c, true):
+				hit[t] = true
+				for n in _neighbors(t, ORTHO_DIRS):
+					hit[n] = true
+		"demon", "machine":
+			for t in _first_in_lines(c, -1):
+				hit[t] = true
+		"ballista":
+			for t in _first_in_lines(c, 1 - me):
+				hit[t] = true
+		"archivist", "canon":
+			var t: Vector2i = c + forward(me)
+			while in_bounds(t):
+				hit[t] = true
+				for n in _neighbors(t, ORTHO_DIRS):
+					hit[n] = true
+				t += forward(me)
+		"hero", "fire", "cursed":
+			for n in _neighbors(c):
+				hit[n] = true
+		"aviator":
+			if c.x == 0 or c.y == 0 or c.x == SIZE - 1 or c.y == SIZE - 1:
+				for d in ALL_DIRS:
+					var t: Vector2i = c + d
+					while in_bounds(t):
+						hit[t] = true
+						t += d
+		"hornet":
+			for b in board:
+				if board[b].owner == me and board[b].card == "bug":
+					for n in _neighbors(b, ORTHO_DIRS):
+						hit[n] = true
+		"broodlord":
+			for b in _neighbors(c):
+				if board.has(b) and board[b].owner == me and board[b].card == "bug":
+					for t in legal_attacks(b):
+						hit[t] = true
+	# A charged Machine shot already on its way.
+	for s in delayed:
+		if s.piece_id == p.id:
+			var t: Vector2i = c + s.dir
+			while in_bounds(t) and not board.has(t):
+				t += s.dir
+			if in_bounds(t):
+				hit[t] = true
+	var out := []
+	for t in hit:
+		if board.has(t) and board[t].owner != me:
+			out.append(t)
+	return out
+
+
 func has_actives(player: int) -> bool:
 	for c in board:
 		if board[c].owner == player and not CardDB.effects_of(board[c].card, "active").is_empty():

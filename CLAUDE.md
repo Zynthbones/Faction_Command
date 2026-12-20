@@ -17,6 +17,7 @@ A card game like Magic: The Gathering, but units fight on a chess-like grid boar
 - Rules tests: `godot --headless --path . -s res://tests/test_rules.gd` must print "all passed".
 - Screenshot (needs xvfb): `xvfb-run godot --path . --rendering-method gl_compatibility --resolution 1920x1080 -s res://tests/screenshot.gd -- /tmp/shot.png`.
 - Animation frames (needs xvfb): `xvfb-run godot --path . --rendering-method gl_compatibility --resolution 1920x1080 -s res://tests/screenshot_anims.gd -- /tmp/anims` saves slow-motion frames of each animation.
+- Polish frames (needs xvfb): `xvfb-run godot --path . --rendering-method gl_compatibility --resolution 1920x1080 -s res://tests/screenshot_polish.gd -- /tmp/polish` saves attack icons over pieces, a tilted card, the win flash and screen, and the settings sliders.
 - Online sync test (two half-blind copies, no network): `godot --headless --path . -s res://tests/test_online.gd -- [games]` must print "all passed".
 - Online over real ENet: run `-s res://tests/net_smoke.gd -- host` in the background, then `-- join`; both print the same winner.
 - Hand hover dead zone (needs xvfb, not --headless): `xvfb-run godot --path . --rendering-method gl_compatibility --resolution 1920x1080 -s res://tests/test_hand_hover.gd` must print "all passed".

@@ -12,6 +12,8 @@ const SHADER := preload("res://shaders/shadow_edge.gdshader")
 var shape_fn: Callable
 ## -1: both players' accents (UI). 0 or 1: that player's accent and soft white (cards).
 var player := -1
+## Special cards: a wider border with a bright band sweeping along it now and then.
+var shimmer := false
 
 
 func _init() -> void:
@@ -39,6 +41,7 @@ func _set_colors() -> void:
 	else:
 		m.set_shader_parameter("col_a", Session.accent(player))
 		m.set_shader_parameter("col_b", UiTheme.SOFT_WHITE)
+	m.set_shader_parameter("shimmer", 1.0 if shimmer else 0.0)
 
 
 func _draw() -> void:
@@ -50,7 +53,7 @@ func _draw() -> void:
 		if loop.is_empty():
 			continue
 		loop.append(loop[0])
-		draw_polyline(loop, Color.WHITE, WIDTH)
+		draw_polyline(loop, Color.WHITE, WIDTH + (3.0 if shimmer else 0.0))
 
 
 ## The parent's cut-corner box, if it draws one.

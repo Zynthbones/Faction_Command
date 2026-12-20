@@ -19,6 +19,7 @@ func _init() -> void:
 	test_actions()
 	test_landing()
 	test_balance_pass()
+	test_threats()
 	print("Rules tests: %s" % ("all passed" if failures == 0 else "%d failed" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -687,3 +688,25 @@ func test_balance_pass() -> void:
 	g.do_play(0); g.answer_option(0); g.answer_cell(V(3, 3))
 	check(g.piece_at(V(3, 3)).wounded and not g.board.has(V(3, 4)) and not g.piece_at(V(4, 4)).wounded, "blast area")
 	check(g.hands[0].is_empty() and g.discards[0].has("heal") and g.discards[0].has("blast"), "blast discards")
+
+
+## threats_from: what the threat quiver uses. Normal attacks plus damaging abilities.
+func test_threats() -> void:
+	var g := board_game()
+	# Demon's Hellish Scream reaches the first piece in a line, past its own attack pattern.
+	g._place("demon", 0, V(3, 0)); g._place("saint", 1, V(3, 5)); g._place("saint", 1, V(4, 1))
+	var t := g.threats_from(V(3, 0))
+	check(t.has(V(3, 5)) and t.has(V(4, 1)), "demon scream and attack threats")
+	# Own pieces are never threatened.
+	g._place("templar", 0, V(2, 1))
+	check(not g.threats_from(V(3, 0)).has(V(2, 1)), "no friendly threats")
+	# Canon (a building) threatens the line in front of it and the squares beside it.
+	g = board_game()
+	g._place("canon", 0, V(3, 0)); g._place("saint", 1, V(4, 4)); g._place("saint", 1, V(0, 4))
+	t = g.threats_from(V(3, 0))
+	check(t.has(V(4, 4)) and not t.has(V(0, 4)), "canon threat area")
+	# A charged Machine shot counts.
+	g = board_game()
+	g._place("machine", 0, V(0, 0)); g._place("saint", 1, V(6, 6))
+	g.delayed.append({"owner": 0, "piece_id": g.piece_at(V(0, 0)).id, "dir": Vector2i(1, 1), "turn": g.turn_number})
+	check(g.threats_from(V(0, 0)).has(V(6, 6)), "machine charged shot threat")

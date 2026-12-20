@@ -60,6 +60,8 @@ var rulebook: Rulebook
 var tutorial: Tutorial
 var settings: SettingsPanel
 var fx_cards: FxCards
+var win_fx: WinFx
+var _win_shown := false
 
 
 func _ready() -> void:
@@ -87,6 +89,9 @@ func _ready() -> void:
 
 
 func _new_game() -> void:
+	_win_shown = false
+	if win_fx:
+		win_fx.hide_win()
 	if Session.online:
 		game.new_online_game(Session.seat, Session.decks[Session.seat], Session.opp_deck_size, Session.first)
 		intro = true
@@ -224,7 +229,7 @@ func _build_ui() -> void:
 	b_rules.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var b_settings := _button(row2, "Settings", func(): settings.open())
 	b_settings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	Tips.attach(b_settings, "Animation speed, or turn animations off.")
+	Tips.attach(b_settings, "Animation speed, sound volume and screen shake.")
 	_attach_tips({b_new: "Start this game again from the beginning.", b_menu: "Leave this game and go back to the main menu.",
 		b_rules: "Open the rulebook."})
 	log_label = RichTextLabel.new()
@@ -294,6 +299,12 @@ func _build_ui() -> void:
 	settings = SettingsPanel.new()
 	settings.visible = false
 	add_child(settings)
+
+	win_fx = WinFx.new()
+	add_child(win_fx)
+	win_fx.button_pressed.connect(_on_overlay_pressed)
+	board.winning_kill.connect(func(at: Vector2, delay: float):
+		win_fx.flash(at, Session.accent(game.winner), delay))
 
 	coin = CoinFlip.new()
 	add_child(coin)
@@ -514,9 +525,8 @@ func _refresh() -> void:
 	var ai_turn := _ai_turn() or _waiting()   # either way, this screen only watches
 	# Overlay: in pass-and-play, hide the next player's hand until they tap.
 	if game.phase == GameState.Phase.OVER:
-		overlay.visible = true
-		overlay_label.text = "Player %d wins!" % (game.winner + 1)
-		overlay_button.text = "Back to menu"
+		overlay.visible = false
+		_show_win()
 	elif opponent_left:
 		overlay.visible = true
 		overlay_label.text = "Your opponent left the game."
@@ -645,6 +655,24 @@ func _refresh() -> void:
 		ai_bar.visible = false
 	_schedule_ai()
 	refreshed.emit()
+
+
+## The win screen plays once the board's last animations (the winning kill) have finished.
+func _show_win() -> void:
+	if _win_shown:
+		return
+	_win_shown = true
+	var title := "Player %d wins!" % (game.winner + 1)
+	if Session.online:
+		title = "You win!" if game.winner == Session.seat else "Player %d wins!" % (game.winner + 1)
+	var wait := board.busy_left() + 0.25 if Settings.anim_scale() > 0.0 else 0.0
+	var show := func():
+		if game.phase == GameState.Phase.OVER:
+			win_fx.show_win(title, "Back to menu", game.winner, Session.accent(game.winner))
+	if wait > 0.0:
+		get_tree().create_timer(wait).timeout.connect(show)
+	else:
+		show.call()
 
 
 # ---------------------------------------------------------------- AI

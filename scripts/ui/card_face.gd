@@ -14,6 +14,8 @@ const PULL := 0.25           # share of the way toward the hand's centre
 const ICON := 72.0
 const FACE := Color(0.36, 0.36, 0.37)
 const EDGE := Color(0.85, 0.85, 0.85)
+const TILT := 0.07           # radians at the card's edge (about 4 degrees)
+const TILT_LIFT := 10.0      # extra lift while popped out and tilting
 
 var card_id := ""
 var index := 0
@@ -28,7 +30,9 @@ var hover_t := 0.0:          # 0 resting, 1 fully popped out
 		z_index = 10 if v > 0.01 else (1 if selected else 0)
 		queue_redraw()
 
+var tilt := 0.0              # -1..1, eased toward the pointer's side while popped out
 var _tween: Tween
+var _shadow: ShadowEdge
 var _on := false                 # hover target (the tween may still be on its way)
 static var _hovered: CardFace    # the one popped-out card; others ignore the pointer meanwhile
 var _font: Font = preload("res://fonts/Outfit.ttf")
@@ -41,10 +45,34 @@ func _ready() -> void:
 	z_index = 1 if selected else 0
 	var se := ShadowEdge.new()
 	se.player = player
+	se.shimmer = CardDB.get_card(card_id).type == "action"
+	_shadow = se
 	se.shape_fn = func() -> Array:
 		var r := _shape_rect()
 		return [octagon(r.get_center(), r.size.x, r.size.y)]
 	add_child(se)
+
+
+func _process(delta: float) -> void:
+	var target := 0.0
+	if _on and hover_t > 0.3:
+		var r := _shape_rect()
+		target = clampf((get_local_mouse_position().x - r.get_center().x) / (r.size.x / 2.0), -1.0, 1.0)
+	var before := tilt
+	tilt = lerpf(tilt, target, 1.0 - exp(-12.0 * delta))
+	if absf(tilt - before) > 0.0005:
+		queue_redraw()
+	if _shadow:
+		_shadow.transform = _tilt_xform()
+
+
+## Tilt and extra lift around the card's centre while it is popped out.
+func _tilt_xform() -> Transform2D:
+	if absf(tilt) < 0.0005 and hover_t < 0.01:
+		return Transform2D.IDENTITY
+	var pivot := _shape_rect().get_center()
+	var lift := Vector2(0, -TILT_LIFT * hover_t * absf(tilt))
+	return Transform2D(0.0, pivot + lift) * Transform2D(tilt * TILT, Vector2.ZERO) * Transform2D(0.0, -pivot)
 
 
 func _hover(on: bool) -> void:
@@ -119,6 +147,7 @@ func _draw() -> void:
 	var r := _shape_rect()
 	var pts := octagon(r.get_center(), r.size.x, r.size.y)
 	var accent := Session.accent(player)
+	draw_set_transform_matrix(_tilt_xform())
 	draw_colored_polygon(pts, FACE.lightened(0.06 * hover_t))
 	var loop := pts.duplicate()
 	loop.append(pts[0])

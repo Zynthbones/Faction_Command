@@ -6,6 +6,8 @@ extends SubViewportContainer
 
 signal cell_tapped(cell: Vector2i)
 signal cell_confirmed(cell: Vector2i)
+## The game's last kill is about to play: where on screen, and seconds from now.
+signal winning_kill(screen_pos: Vector2, delay: float)
 
 const TILE_LIGHT := Color(0.93, 0.92, 0.9)
 const TILE_GREY := Color(0.78, 0.78, 0.78)
@@ -51,6 +53,11 @@ var _light_extra := 0.0           # tweened up by LIGHT_NUDGE at each turn end
 var _last_turn := -1
 var _tilt := Vector2.ZERO         # -1..1, eased toward _tilt_target
 var _tilt_target := Vector2.ZERO
+var _jolt_off := Vector3.ZERO     # camera kick on kills (Settings: Screen shake)
+var _jolt_left := 0.0             # seconds of the kick still to play
+var _jolt_amp := 0.0
+var _quiver: Array = []           # piece nodes quivering: threatened by the hovered piece
+var _quiver_t := 0.0
 
 # Animations (see _plan_fx). Times are seconds before Settings' speed is applied.
 const T_FLY := 0.26       # card from hand to board
@@ -126,8 +133,8 @@ func _place_camera() -> void:
 	offset = offset.rotated(Vector3.UP, deg_to_rad(-_tilt.x * TILT_YAW * s))
 	var right := offset.cross(Vector3.UP).normalized()
 	offset = offset.rotated(right, deg_to_rad(_tilt.y * TILT_PITCH))
-	_cam.position = target + offset
-	_cam.look_at(target, Vector3.UP)
+	_cam.position = target + offset + _jolt_off
+	_cam.look_at(target + _jolt_off, Vector3.UP)
 
 
 func _process(delta: float) -> void:
@@ -137,8 +144,62 @@ func _process(delta: float) -> void:
 	_aim_light()
 	var before := _tilt
 	_tilt = _tilt.lerp(_tilt_target, 1.0 - exp(-3.0 * delta))
-	if before.distance_squared_to(_tilt) > 0.0000001:
+	var moved := before.distance_squared_to(_tilt) > 0.0000001
+	if _jolt_left > 0.0 or _jolt_off != Vector3.ZERO:
+		_jolt_left = maxf(0.0, _jolt_left - delta)
+		var a := _jolt_amp * (_jolt_left / 0.3)
+		_jolt_off = Vector3(randf_range(-a, a), randf_range(-a, a) * 0.5, randf_range(-a, a)) if _jolt_left > 0.0 else Vector3.ZERO
+		moved = true
+	if moved:
 		_place_camera()
+	_run_quiver(delta)
+
+
+## A short camera kick after delay seconds (scaled by Settings' screen shake).
+func _jolt(delay: float, amp: float) -> void:
+	var s := Settings.shake_scale()
+	if s <= 0.0:
+		return
+	get_tree().create_timer(maxf(delay, 0.0)).timeout.connect(func():
+		_jolt_amp = maxf(amp * s, _jolt_amp if _jolt_left > 0.0 else 0.0)
+		_jolt_left = 0.3)
+
+
+## Threat quiver: small, quick side-to-side jitter on every piece the hovered one could hurt.
+## Uses the same additive offset as _set_shake so slides and shakes still land where they should.
+func _run_quiver(delta: float) -> void:
+	if _quiver.is_empty():
+		return
+	_quiver_t += delta
+	var amp := 0.022 * Settings.shake
+	var right := _cam.global_transform.basis.x
+	# Snap between a few offsets (no smooth curve) so it reads as a nervous tremble.
+	var phase := int(_quiver_t * 28.0)
+	var off := right * amp * (1.0 if phase % 2 == 0 else -1.0) * (0.6 if phase % 4 >= 2 else 1.0)
+	for node in _quiver:
+		if is_instance_valid(node):
+			_set_quiver(off, node)
+
+
+## Moves the model's parts, not the piece node, so slides and shakes on the node stay exact.
+func _set_quiver(v: Vector3, node: Node3D) -> void:
+	var local := node.global_transform.basis.inverse() * v if v != Vector3.ZERO else Vector3.ZERO
+	var prev: Vector3 = node.get_meta("quiver", Vector3.ZERO)
+	for ch in node.get_children():
+		if ch is Node3D:
+			ch.position += local - prev
+	node.set_meta("quiver", local)
+
+
+func _set_quivering(cells: Array) -> void:
+	for node in _quiver:
+		if is_instance_valid(node):
+			_set_quiver(Vector3.ZERO, node)
+	_quiver = []
+	for c in cells:
+		for id in _pieces:
+			if _pieces[id].cell == c:
+				_quiver.append(_pieces[id].node)
 
 
 ## The light only steers the shadows. It orbits slowly and swings a few degrees more at each turn end.
@@ -251,9 +312,9 @@ func refresh() -> void:
 			_mark(_marks, c, _poly(6, 0.32), _team(acting), 0.55, 0.0, _team(1 - acting))
 	for c in attacks:
 		if not both.has(c):
-			_mark(_marks, c, _poly(3, 0.36), _team(acting), 0.55, 0.0, _team(1 - acting))
+			_attack_mark(c, _poly(3, 0.36), _poly(3, 0.3))
 	for c in both:
-		_mark(_marks, c, _star(6, 0.38, 0.2), _team(acting), 0.55, 0.0, _team(1 - acting))
+		_attack_mark(c, _star(6, 0.38, 0.2), _star(6, 0.3, 0.16))
 	for c in choices:
 		_mark(_marks, c, _poly(6, 0.34), accent, 0.4)
 	for i in picked.size():
@@ -267,9 +328,26 @@ func refresh() -> void:
 		var shape: PackedVector2Array = _poly(6, 0.4)
 		if attacks.has(armed) and not moves.has(armed):
 			shape = _poly(3, 0.44)
-		_mark(_marks, armed, shape, accent, 0.9, 0.02)
+		if game.board.has(armed):
+			_flat_icon(_marks, _over_piece(armed), _poly(3, 0.36) if shape.size() == 3 else _poly(6, 0.34), accent, 0.9, 0.045, Color(0, 0, 0, 0), true)
+		else:
+			_mark(_marks, armed, shape, accent, 0.9, 0.02)
 	_draw_stats()
 	_draw_hover()
+
+
+## An attack icon. On a square with a piece it floats at the piece's middle and draws over
+## it, so the piece never hides it; on an empty square (Bombardier shelling) it lies flat.
+func _attack_mark(c: Vector2i, flat: PackedVector2Array, raised: PackedVector2Array) -> void:
+	if game.board.has(c):
+		_flat_icon(_marks, _over_piece(c), raised, _team(acting), 0.75, 0.04, _team(1 - acting), true)
+	else:
+		_mark(_marks, c, flat, _team(acting), 0.55, 0.0, _team(1 - acting))
+
+
+## A point at a piece's middle height, for icons drawn over it.
+func _over_piece(c: Vector2i) -> Vector3:
+	return cell_pos(c) + Vector3(0, top_y(c) + 0.55, 0)
 
 
 ## Pieces keep their node between refreshes so moves can slide.
@@ -353,8 +431,17 @@ func _plan_fx() -> void:
 	# Nothing to play when animations are off, on the first look at a game, or after a long gap.
 	if k <= 0.0 or not _synced_once or events.size() > 40:
 		return
+	# The game's last kill gets its own sound, flash and a harder jolt.
+	var win_hit := -1
+	if game.phase == GameState.Phase.OVER:
+		for i in events.size():
+			if events[i].k == "hit" and events[i].res == "killed":
+				win_hit = i
 	var t := 0.0
-	for e in events:
+	var step := 0          # rising note per step of the chain
+	for i in events.size():
+		var e: Dictionary = events[i]
+		var t0 := t
 		match e.k:
 			"play":
 				var arrive := t
@@ -398,6 +485,24 @@ func _plan_fx() -> void:
 				if cards:
 					cards.discard_card(e.p, e.card, t, T_TUCK * k)
 				t += 0.08 * k
+		# Sound: one note per step, a step higher each time; kills add a thump and a jolt.
+		var at := t0
+		if e.k == "hit" and _death.has(e.id):
+			at = _death[e.id][1]
+		elif e.k == "hit" and _shake_delay.has(e.id):
+			at = _shake_delay[e.id]
+		elif e.k == "play" and _fold_delay.has(e.id):
+			at = _fold_delay[e.id]
+		if i == win_hit:
+			Sfx.play_win(at)
+			_jolt(at, 0.16)
+			winning_kill.emit(screen_of(cell_pos(e.at) + Vector3(0, top_y(e.at) + 0.4, 0)), at)
+		else:
+			Sfx.play_note(step, at)
+			if e.k == "hit" and e.res == "killed":
+				Sfx.play_thump(at)
+				_jolt(at, 0.07)
+		step += 1
 	_death_default = t
 	_busy_until = Time.get_ticks_msec() + int((t + 0.35 * k) * 1000.0)
 
@@ -490,7 +595,7 @@ func _shake(node: Node3D, delay: float, k: float, wound: bool) -> void:
 		tw.tween_callback(PieceModels.set_wounded.bind(node, true))
 	var cam_right := _cam.global_transform.basis.x
 	var base := Vector3.ZERO
-	var amp := 0.09 if wound else 0.05
+	var amp := (0.09 if wound else 0.05) * Settings.shake
 	var step := T_SHAKE * k / 5.0
 	for i in 4:
 		var off := cam_right * amp * (1.0 if i % 2 == 0 else -1.0) * (1.0 - i * 0.2)
@@ -676,10 +781,9 @@ func _draw_hover() -> void:
 		return
 	for ch in _hover_marks.get_children():
 		ch.queue_free()
-	if game == null or not GameState.in_bounds(_hover) or _hover == selected:
-		return
-	var p := game.piece_at(_hover)
-	if p.is_empty():
+	var p := game.piece_at(_hover) if game != null and GameState.in_bounds(_hover) else {}
+	_set_quivering([] if p.is_empty() or game.phase == GameState.Phase.OVER else game.threats_from(_hover))
+	if p.is_empty() or _hover == selected:
 		return
 	_stat_badges(_hover_marks, _hover)
 	if game.card_of(p).type != "unit":
