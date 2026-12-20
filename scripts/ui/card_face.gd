@@ -13,7 +13,7 @@ const LIFT := 150.0          # how far a hovered card pops up
 const PULL := 0.25           # share of the way toward the hand's centre
 const ICON := 72.0
 const FACE := Color(0.36, 0.36, 0.37)
-const EDGE := Color(0.62, 0.62, 0.62)
+const EDGE := Color(0.85, 0.85, 0.85)
 
 var card_id := ""
 var index := 0
@@ -116,6 +116,7 @@ func _draw() -> void:
 	draw_colored_polygon(pts, FACE.lightened(0.06 * hover_t))
 	var loop := pts.duplicate()
 	loop.append(pts[0])
+	draw_polyline(loop, Color.BLACK, 9.0)   # distinct black outline outside the edge line
 	var edge_col := accent if (selected or hover_t > 0.5) else EDGE
 	draw_polyline(loop, edge_col, 5.0 if selected else (2.0 + 2.0 * hover_t))
 	# Icon stays the same size; it rides at the top of the card.
@@ -142,5 +143,8 @@ func _draw() -> void:
 func _stat_box(c: Vector2, label: String, value: int, a: float) -> void:
 	var pts := octagon(c, 62.0, 62.0)
 	draw_colored_polygon(pts, Color(UiTheme.SOFT_WHITE, a))
+	var loop := pts.duplicate()
+	loop.append(pts[0])
+	draw_polyline(loop, Color(0, 0, 0, a), 3.0)
 	draw_string(_font, Vector2(c.x - 31.0, c.y - 6.0), label, HORIZONTAL_ALIGNMENT_CENTER, 62.0, 15, Color(0.1, 0.1, 0.1, a))
 	draw_string(_font, Vector2(c.x - 31.0, c.y + 20.0), str(value), HORIZONTAL_ALIGNMENT_CENTER, 62.0, 26, Color(0.1, 0.1, 0.1, a))

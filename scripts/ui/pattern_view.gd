@@ -32,6 +32,11 @@ func _draw() -> void:
 	var sq := PackedVector2Array([center + Vector2(-1, -1) * cs * 0.2, center + Vector2(1, -1) * cs * 0.2,
 		center + Vector2(1, 1) * cs * 0.2, center + Vector2(-1, 1) * cs * 0.2])
 	draw_colored_polygon(sq, Color.BLACK)
+	var sq_loop := sq.duplicate()
+	sq_loop.append(sq[0])
+	draw_polyline(sq_loop, Color.WHITE, 2.0)
+	# Outline around the whole grid.
+	draw_rect(Rect2(o, Vector2(cs * 5, cs * 5)), Color.BLACK, false, 3.0)
 	for e in pattern:
 		var d := Vector2(e[2], -e[3])
 		var p := center + d * cs

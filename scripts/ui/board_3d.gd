@@ -667,7 +667,10 @@ func _draw_hover() -> void:
 	if game == null or not GameState.in_bounds(_hover) or _hover == selected:
 		return
 	var p := game.piece_at(_hover)
-	if p.is_empty() or game.card_of(p).type != "unit":
+	if p.is_empty():
+		return
+	_stat_badges(_hover_marks, _hover)
+	if game.card_of(p).type != "unit":
 		return
 	var card := game.card_of(p)
 	var flip := 1 if p.owner == 0 else -1
@@ -731,20 +734,24 @@ func _line(parent: Node3D, a: Vector2i, b: Vector2i, col: Color, edge_col: Color
 func _draw_stats() -> void:
 	for ch in _stats.get_children():
 		ch.queue_free()
-	if not GameState.in_bounds(selected):
-		return
-	var p := game.piece_at(selected)
+	if GameState.in_bounds(selected):
+		_stat_badges(_stats, selected)
+
+
+## Sword (offense, units only) and shield (defense) badges above the piece on a cell.
+## Used for the selected piece and the hovered one.
+func _stat_badges(parent: Node3D, cell: Vector2i) -> void:
+	var p := game.piece_at(cell)
 	if p.is_empty():
 		return
 	var card := game.card_of(p)
-	var at := cell_pos(selected) + Vector3(0, top_y(selected) + 1.15, 0)
 	var holder := Node3D.new()
-	holder.position = at
-	_stats.add_child(holder)
+	holder.position = cell_pos(cell) + Vector3(0, top_y(cell) + 1.15, 0)
+	parent.add_child(holder)
 	var cam_right := _cam.global_transform.basis.x
 	if card.type == "unit":
 		_badge(holder, -cam_right * 0.28, _sword(), str(card.off))
-	_badge(holder, cam_right * 0.28 if card.type == "unit" else Vector3.ZERO, _shield(), str(game.effective_def(selected)))
+	_badge(holder, cam_right * 0.28 if card.type == "unit" else Vector3.ZERO, _shield(), str(game.effective_def(cell)))
 
 
 func _badge(parent: Node3D, offset: Vector3, pts: PackedVector2Array, text: String) -> void:
