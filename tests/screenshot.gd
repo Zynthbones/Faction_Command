@@ -1,5 +1,5 @@
 extends SceneTree
-## Renders the main screen mid-game to a PNG. Needs a display (e.g. xvfb-run):
+## Renders the main screen mid-game (with a choice prompt open) to a PNG. Needs a display (e.g. xvfb-run):
 ## godot --path . --rendering-method gl_compatibility -s res://tests/screenshot.gd -- out.png
 
 func _init() -> void:
@@ -7,14 +7,14 @@ func _init() -> void:
 	root.add_child(main)
 	await process_frame
 	var g: GameState = main.game
-	g.new_game(GameState.random_deck(7), GameState.random_deck(8), 7)
-	for p in 2:
-		for c in [Vector2i(1, 1), Vector2i(3, 1), Vector2i(5, 0)] if p == 0 else [Vector2i(1, 5), Vector2i(3, 5), Vector2i(5, 6)]:
-			g.setup_place(0, c)
-		g.setup_done()
+	g.new_game(DeckStore.default_decks()[2].cards, DeckStore.default_decks()[0].cards, 7)
+	g.hands = [["broodlord", "hornet", "library"], ["templar", "bulwark", "demon"]]
+	g.setup_place(0, Vector2i(1, 1)); g.setup_place(0, Vector2i(3, 1)); g.setup_done()
+	g.setup_place(0, Vector2i(1, 5)); g.setup_place(0, Vector2i(3, 5)); g.setup_place(0, Vector2i(5, 6)); g.setup_done()
 	main._shown_player = 0
-	main.selected_cell = Vector2i(3, 1)
-	main._show_piece(Vector2i(3, 1))
+	g.do_ability(Vector2i(1, 1), "go_my_creatures")
+	g.answer_cell(Vector2i(2, 2))
+	main._show_piece(Vector2i(1, 1))
 	main._refresh()
 	for i in 5:
 		await process_frame

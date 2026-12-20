@@ -60,11 +60,49 @@ Card wording: "Ability" = costs one action to use, one card at a time. "Active" 
 - Board, decks, hands, draw, setup, actions, discard-for-action, end turn.
 - Movement and attacks for the 19 drawn units. Wounds, kills and winning.
 - Playing units on resource spaces. Pass-and-play screen with placeholder visuals.
-- Test decks are random units only. Abilities, buildings and action effects are not built yet.
+- Abilities, actives and passives for every unit and building are built. Action card effects are not built yet.
 
 ## Confirmed (2026-12-19)
 - Cards go by their title only (no personal names). Flygal is renamed Aviator.
 - Mercenary attacks further than it moves. Corrupted attacks backward (from behind the opponent). Cryptid has no offense and moves along the outer columns.
+
+## Effects (built 2026-12-19): my readings, please correct
+General
+- Buildings have no defense: any attack destroys one unless an effect protects it. Buildings are never wounded.
+- Abilities hit every piece in their area, friendly ones included, unless the card says "enemy" or "hostile".
+- Created pieces (bugs, Siege Engineer's canon or ballista, new fires, Warband warriors) are tokens: they never go to the discard pile and do not count as "unit cards" for winning.
+- An ability whose choices all disappear gives its action back. Cancel also gives it back before anything is picked.
+- When an effect asks the other player (Corrupted rebirth), the prompt says which player decides. In pass-and-play that shows the card names in their hand to the person holding the device.
+
+Units
+- Mercenary Sky Charge: exactly 4 squares in a straight line, landing on an empty square. Love of the Game: a kill on a target 2 or fewer squares away leaves it in place; any kill while wounded heals it.
+- Bulwark: defense becomes 1 until the start of your next turn.
+- Imperator Forward March: you pick the units, then they step forward front-first, so a column can advance together.
+- Demon Hellish Scream: hits the first piece in the chosen direction, friend or foe.
+- Archivist Dark Magic and Canon Fire!: pick any square straight ahead in the same column.
+- Corrupted Shadow Rebirth: offered when it would die and its owner has a card in hand; it comes back unwounded. The attacker still counts it as a kill.
+- Gambler: drawing from an empty deck loses, like any draw.
+- Mariner Making Waves: after any move it makes itself, you pick units next to the squares it moved through and each is pushed one square straight away (diagonally only if not next to the path in a straight line).
+- Saint: heals only wounded friendly units within 2 squares.
+- Hero: Save the Day and Sweeping Attack target enemy pieces only, up to 3 different ones. Still has no movement drawing, so it is not in decks yet.
+- Machine Charge Gun: fires from wherever the Machine is when the shot goes off; if the Machine is gone, it fizzles.
+- Aviator Bombing Run: lands on the last empty square before the board edge in the chosen direction.
+- Hornet Feed the Swarm: the bug takes the killed target's square, so the Hornet stays where it was.
+- Hermit Arcane Interest: waits for action cards to be built.
+- Cursed: protects nothing from itself; units next to it that would be wounded die instead, and they cannot be healed. Cursed Step lists the 9 named squares that are empty.
+- Anomaly: Shift swaps with any unit on the board, friend or foe.
+- Bombardier: a "Shell an empty square" button switches its attacks to empty squares on its diagonals. Every unit next to the target square (straight, not diagonal) is hit at 3, friends included.
+- Warrior: Warband triggers when played from hand, including at setup. Warriors never count as being on a resource space (also when next to a Camp).
+
+Buildings
+- Bricks and Roads: the step after moving next to it is optional and does not chain.
+- Library: "Activate" puts the top card of your deck into your archive. Archivist doubles it. With a library type on the board (Library, Observatory, Archivist), archive cards are playable like hand cards.
+- Camp: units next to a friendly Camp count as being on a resource space.
+- Guild Hall: draws a card for now; "or play an action card" waits for action cards.
+- Graveyard, Dark Altar, Farm, Observatory: as written. Temple asks for one wounded friendly unit each time you discard.
+- Fire: only one Fire effect per Activate, however many fires you have.
+- Stronghold: +1 defense to adjacent friendly units; ignores attacks of offense 1 or 2.
+- Ammo Stockpile: +1 offense to friendly attacks made from within 1 square; its explosion is an attack at 3 on every adjacent piece.
 
 ## Assumptions made (please confirm or correct)
 1. Legend: blue = move, red = attack, both = both; O/X squares are jumps; arrows are slides blocked by pieces.
@@ -77,6 +115,6 @@ Card wording: "Ability" = costs one action to use, one card at a time. "Active" 
 
 ## Open questions
 - Some buildings say "Action -" (Canon, Ballista, Nest). Read as "Ability -" unless told otherwise.
-- The Hero has no movement drawing. Four more units in the old doc have only placeholder names and no stats or text.
+- The Hero has no movement drawing.
 - Do buildings have defense or hit points?
 - Balance pass after the basics are playable.

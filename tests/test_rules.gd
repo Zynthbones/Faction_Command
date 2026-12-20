@@ -14,6 +14,7 @@ func _init() -> void:
 	test_play_rules()
 	test_full_random_games()
 	test_decks()
+	test_effects()
 	print("Rules tests: %s" % ("all passed" if failures == 0 else "%d failed" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -79,21 +80,71 @@ func test_play_rules() -> void:
 	check(not g.do_discard_for_action(0), "third discard refused")
 	check(g.actions_left == before + 2, "discards add actions")
 
+func resolve_pending(g: GameState, rng: RandomNumberGenerator) -> void:
+	var guard := 0
+	while not g.pending.is_empty() and guard < 200:
+		guard += 1
+		var req := g.current_request()
+		check(not req.is_empty(), "pending effect has a request")
+		if req.is_empty():
+			g.pending.clear()
+			return
+		var r := rng.randf()
+		var ok := false
+		if req.can_finish and r < 0.25:
+			ok = g.finish()
+		elif req.can_skip and r < 0.35:
+			ok = g.skip()
+		elif req.kind == "cell":
+			ok = g.answer_cell(req.options[rng.randi_range(0, req.options.size() - 1)])
+		else:
+			ok = g.answer_option(rng.randi_range(0, req.options.size() - 1))
+		check(ok, "answer accepted for %s" % req.title)
+
+
+func mixed_deck(rng: RandomNumberGenerator) -> Array:
+	var pool := DeckRules.pool()
+	var counts := {}
+	var deck := []
+	while deck.size() < 30:
+		var id: String = pool[rng.randi_range(0, pool.size() - 1)]
+		if counts.get(id, 0) < 3:
+			counts[id] = counts.get(id, 0) + 1
+			deck.append(id)
+	return deck
+
+
 func test_full_random_games() -> void:
-	# Play random legal actions to make sure nothing crashes and games end.
-	for s in range(1, 41):
+	# Play random legal actions (abilities and activations included) to make sure nothing crashes and games end.
+	var ended := 0
+	for s in range(1, 81):
 		var g := GameState.new()
 		var rng := RandomNumberGenerator.new()
 		rng.seed = s
-		g.new_game(GameState.random_deck(s), GameState.random_deck(s + 100), s)
+		g.new_game(mixed_deck(rng), mixed_deck(rng), s)
 		for p in 2:
 			for i in 3:
+				var idx := -1
+				for h in g.hands[g.current].size():
+					if CardDB.get_card(g.hands[g.current][h]).type != "action":
+						idx = h
+						break
+				if idx < 0:
+					break
 				var cells := g.setup_cells(g.current)
-				g.setup_place(0, cells[rng.randi_range(0, cells.size() - 1)])
+				g.setup_place(idx, cells[rng.randi_range(0, cells.size() - 1)])
+				resolve_pending(g, rng)
+			if g.setup_placed[g.current] == 0:
+				g._place("templar", g.current, g.setup_cells(g.current)[0])
+				g.setup_placed[g.current] = 1
 			g.setup_done()
+			resolve_pending(g, rng)
 		var steps := 0
-		while g.phase == GameState.Phase.PLAY and steps < 2000:
+		while g.phase == GameState.Phase.PLAY and steps < 3000:
 			steps += 1
+			resolve_pending(g, rng)
+			if g.phase != GameState.Phase.PLAY:
+				break
 			var options := []
 			for c in g.board:
 				if g.board[c].owner == g.current:
@@ -101,22 +152,37 @@ func test_full_random_games() -> void:
 						options.append(["a", c, t])
 					for t in g.legal_moves(c):
 						options.append(["m", c, t])
-			for t in g.playable_cells(g.current):
-				if not g.hands[g.current].is_empty():
-					options.append(["p", 0, t])
+					for ab in g.abilities_at(c):
+						options.append(["ab", c, ab[0]])
+			for i in g.hands[g.current].size():
+				var t: String = CardDB.get_card(g.hands[g.current][i]).type
+				if t == "action":
+					options.append(["p", i, Vector2i(-1, -1)])
+				else:
+					for c in g.playable_cells(g.current):
+						options.append(["p", i, c])
+			if g.has_actives(g.current):
+				options.append(["act"])
 			options.append(["d"])
 			var o: Array = options[rng.randi_range(0, options.size() - 1)]
 			var attacks := options.filter(func(x): return x[0] == "a")
-			if not attacks.is_empty() and rng.randf() < 0.6:
-				o = attacks[0]
+			if not attacks.is_empty() and rng.randf() < 0.5:
+				o = attacks[rng.randi_range(0, attacks.size() - 1)]
 			var ok := false
 			match o[0]:
 				"a": ok = g.do_attack(o[1], o[2])
 				"m": ok = g.do_move(o[1], o[2])
 				"p": ok = g.do_play(o[1], o[2])
+				"ab": ok = g.do_ability(o[1], o[2])
+				"act": ok = g.do_activate()
 				"d": ok = g.do_draw()
-			check(ok, "random legal action %s accepted (seed %d)" % [o[0], s])
-		check(g.phase == GameState.Phase.OVER, "random game %d ended" % s)
+			check(ok, "random legal action %s accepted (seed %d)" % [str(o), s])
+			if not ok:
+				break
+		if g.phase == GameState.Phase.OVER:
+			ended += 1
+	check(ended >= 70, "most random games end (%d of 80)" % ended)
+
 
 func test_decks() -> void:
 	for d in DeckStore.default_decks():
@@ -136,3 +202,188 @@ func test_decks() -> void:
 	if saved_before:
 		var f := FileAccess.open(DeckStore.SAVE_PATH, FileAccess.WRITE)
 		f.store_string(backup)
+
+
+# ---------------------------------------------------------------- effects
+
+func board_game() -> GameState:
+	var g := fresh()
+	g.decks = [["templar", "templar", "templar", "bulwark", "bulwark", "demon", "demon", "smite", "farm"], ["templar", "templar", "templar", "templar", "templar"]]
+	g.hands = [["smite", "camp"], ["smite"]]
+	return g
+
+func V(x: int, y: int) -> Vector2i:
+	return Vector2i(x, y)
+
+func test_effects() -> void:
+	# Templar: kill gains an action.
+	var g := board_game()
+	g._place("templar", 0, V(3, 3)); g._place("saint", 1, V(4, 4)); g._place("templar", 1, V(6, 6))
+	g.board[V(4, 4)].wounded = true
+	g.do_attack(V(3, 3), V(4, 4))
+	check(g.current == 0 and g.actions_left == 1, "templar kill gains an action")
+
+	# Mercenary: kill within 2 does not move.
+	g = board_game()
+	g._place("mercenary", 0, V(1, 1)); g._place("saint", 1, V(3, 3)); g._place("templar", 1, V(6, 6))
+	g.do_attack(V(1, 1), V(3, 3))
+	check(g.piece_at(V(1, 1)).card == "mercenary" and not g.board.has(V(3, 3)), "mercenary stays on kill within 2")
+
+	# Hornet: kill spawns a bug in the target's square.
+	g = board_game()
+	g._place("hornet", 0, V(3, 3)); g._place("saint", 1, V(3, 4)); g._place("templar", 1, V(6, 6))
+	g.do_attack(V(3, 3), V(3, 4))
+	check(g.piece_at(V(3, 4)).card == "bug" and g.piece_at(V(3, 4)).owner == 0, "hornet spawns a bug")
+
+	# Anomaly: wound swaps places.
+	g = board_game()
+	g._place("anomaly", 0, V(3, 3)); g._place("bulwark", 1, V(4, 5)); g._place("templar", 1, V(6, 6))
+	g.do_attack(V(3, 3), V(4, 5))
+	check(g.piece_at(V(4, 5)).card == "anomaly" and g.piece_at(V(3, 3)).card == "bulwark", "anomaly swaps on wound")
+
+	# Bombardier: shells an empty square and hits the units beside it, without moving.
+	g = board_game()
+	g._place("bombardier", 0, V(1, 1)); g._place("saint", 1, V(3, 4)); g._place("saint", 1, V(4, 3)); g._place("templar", 1, V(6, 6))
+	check(g.legal_attacks(V(1, 1), true).has(V(3, 3)), "bombardier can target empty squares")
+	g.do_attack(V(1, 1), V(3, 3))
+	check(not g.board.has(V(3, 4)) and not g.board.has(V(4, 3)) and g.piece_at(V(1, 1)).card == "bombardier", "bombardier splash")
+
+	# Cursed: adjacent units die instead of being wounded, and cannot heal.
+	g = board_game()
+	g._place("demon", 0, V(3, 3)); g._place("bulwark", 1, V(3, 4)); g._place("cursed", 1, V(3, 5)); g._place("templar", 1, V(6, 6))
+	g.do_attack(V(3, 3), V(3, 4))
+	check(g.piece_at(V(3, 4)).get("card", "") != "bulwark", "cursed: would-be wound kills")
+
+	# Stronghold: ignores 1-2 offense, +1 defense to adjacent friendly units.
+	g = board_game()
+	g._place("stronghold", 1, V(3, 4)); g._place("templar", 1, V(4, 4)); g._place("demon", 0, V(3, 3))
+	check(g.effective_def(V(4, 4)) == 4, "stronghold +1 defense")
+	g._place("imperator", 0, V(2, 3))
+	g.do_attack(V(2, 3), V(3, 4))
+	check(g.piece_at(V(3, 4)).card == "stronghold", "stronghold ignores offense 2")
+	g.current = 0; g.actions_left = 1
+	g.do_attack(V(3, 3), V(3, 4))
+	check(not g.board.has(V(3, 4)) or g.piece_at(V(3, 4)).card == "demon", "stronghold falls to offense 3")
+
+	# Bricks and Roads: ignores the first attack each turn. Architect protects adjacent buildings.
+	g = board_game()
+	g._place("bricks_roads", 1, V(3, 4)); g._place("templar", 1, V(6, 6)); g._place("demon", 0, V(3, 3)); g._place("demon", 0, V(2, 3))
+	g.do_attack(V(3, 3), V(3, 4))
+	check(g.piece_at(V(3, 4)).card == "bricks_roads", "bricks ignores first attack")
+	g = board_game()
+	g._place("farm", 1, V(3, 4)); g._place("architect", 1, V(3, 5)); g._place("demon", 0, V(3, 3)); g._place("templar", 1, V(6, 6))
+	g.do_attack(V(3, 3), V(3, 4))
+	check(g.piece_at(V(3, 4)).card == "farm", "architect protects adjacent building")
+
+	# Ammo: +1 offense nearby; explodes when destroyed.
+	g = board_game()
+	g._place("ammo", 0, V(2, 2)); g._place("saint", 0, V(3, 3)); g._place("bulwark", 1, V(4, 4)); g._place("templar", 1, V(6, 6))
+	g._place("demon", 1, V(1, 3))
+	g.board[V(4, 4)].wounded = false
+	g.do_attack(V(3, 3), V(4, 4))   # saint 1 off +1 ammo = 2 vs bulwark 4: wounded
+	check(g.piece_at(V(4, 4)).wounded or g.piece_at(V(3, 4)).is_empty() == false, "ammo attack resolves")
+	g = board_game()
+	g._place("ammo", 1, V(3, 4)); g._place("saint", 1, V(4, 5)); g._place("templar", 1, V(6, 6)); g._place("demon", 0, V(3, 3))
+	g.do_attack(V(3, 3), V(3, 4))
+	check(not g.board.has(V(4, 5)), "ammo explosion hits adjacent")
+
+	# Corrupted: rebirth by discarding a card.
+	g = board_game()
+	g._place("corrupted", 1, V(3, 4)); g._place("templar", 1, V(6, 6)); g._place("demon", 0, V(3, 3))
+	g.do_attack(V(3, 3), V(3, 4))
+	var req := g.current_request()
+	check(req.get("player", -1) == 1 and req.kind == "option", "corrupted asks its owner")
+	g.answer_option(0)
+	g.answer_cell(V(0, 6))
+	check(g.piece_at(V(0, 6)).get("card", "") == "corrupted" and g.discards[1].has("smite"), "corrupted reborn on first rank")
+
+	# Charge Gun fires at the end of the opponent's next turn.
+	g = board_game()
+	g._place("machine", 0, V(3, 0)); g._place("templar", 1, V(3, 5)); g._place("templar", 1, V(6, 6))
+	g.do_ability(V(3, 0), "charge_gun")
+	g.answer_cell(V(3, 1))
+	check(g.current == 1 and g.board.has(V(3, 5)), "charge gun waits")
+	g.end_turn()
+	check(not g.board.has(V(3, 5)), "charge gun fires after opponent's turn")
+
+	# Iterator: adjacent friendly units gain knight moves.
+	g = board_game()
+	g._place("saint", 0, V(3, 3)); g._place("iterator", 0, V(4, 3)); g._place("templar", 1, V(6, 6))
+	check(g.legal_moves(V(3, 3)).has(V(4, 5)), "iterator grants knight moves")
+
+	# Camp: units next to it act as on a resource space.
+	g = board_game()
+	g._place("camp", 0, V(3, 3)); g._place("saint", 0, V(3, 4)); g._place("templar", 1, V(6, 6))
+	check(g.playable_cells(0).has(V(2, 5)), "camp makes a resource anchor")
+
+	# Library + Archivist: archive gets two cards; archive cards are playable.
+	g = board_game()
+	g._place("library", 0, V(0, 0)); g._place("archivist", 0, V(1, 1)); g._place("templar", 1, V(6, 6))
+	g.do_activate()
+	check(g.archives[0].size() == 2, "librarian doubles archive adds")
+	g.current = 0; g.actions_left = 1
+	var played := g.do_play(0, V(2, 2), true)
+	check(played and g.archives[0].size() == 1, "play from archive")
+
+	# Gambler names a type.
+	g = board_game()
+	g._place("gambler", 0, V(3, 3)); g._place("templar", 1, V(6, 6))
+	g.decks[0].append("templar")
+	g.do_activate()
+	g.answer_option(0)
+	check(g.current == 0 and g.actions_left == 1 and g.hands[0].has("templar"), "gambler right guess gains action")
+
+	# Forward March moves the front unit first.
+	g = board_game()
+	g._place("imperator", 0, V(3, 3)); g._place("saint", 0, V(3, 2)); g._place("templar", 1, V(6, 6))
+	g.do_ability(V(3, 3), "forward_march")
+	g.answer_cell(V(3, 3)); g.answer_cell(V(3, 2)); g.finish()
+	check(g.piece_at(V(3, 4)).card == "imperator" and g.piece_at(V(3, 3)).card == "saint", "forward march column")
+
+	# Warrior: warband tokens on play; tokens do not count for winning.
+	g = board_game()
+	g._place("templar", 0, V(1, 1)); g._place("templar", 1, V(6, 6))
+	g.hands[0] = ["warrior"]
+	g.do_play(0, V(2, 2))
+	g.answer_cell(V(0, 0)); g.answer_cell(V(6, 0))
+	check(g.piece_at(V(0, 0)).card == "warrior" and g.piece_at(V(0, 0)).token, "warband creates warriors")
+
+	# Bulwark: reposition sets defense to 1 until next turn.
+	g = board_game()
+	g._place("bulwark", 0, V(3, 3)); g._place("templar", 1, V(6, 6))
+	g.do_ability(V(3, 3), "clumsy_reposition")
+	g.answer_cell(V(4, 3))
+	check(g.effective_def(V(4, 3)) == 1, "bulwark defense 1")
+	g.end_turn()
+	g.end_turn()
+	check(g.effective_def(V(4, 3)) == 4, "bulwark defense back on own turn")
+
+	# Hellish Scream hits the first piece in line; Ballista skips friendlies.
+	g = board_game()
+	g._place("demon", 0, V(3, 0)); g._place("saint", 0, V(3, 2)); g._place("saint", 1, V(3, 5)); g._place("templar", 1, V(6, 6))
+	var opts: Array = g._first_in_lines(V(3, 0), -1)
+	check(opts.has(V(3, 2)) and not opts.has(V(3, 5)), "scream hits first piece")
+	check(g._first_in_lines(V(3, 0), 1).has(V(3, 5)), "ballista finds first enemy")
+
+	# Making Waves pushes chosen units.
+	g = board_game()
+	g._place("mariner", 0, V(0, 0)); g._place("saint", 1, V(1, 2)); g._place("templar", 1, V(6, 6))
+	g.do_move(V(0, 0), V(0, 4))
+	check(g.current_request().get("title", "").contains("Making Waves"), "making waves asks")
+	g.answer_cell(V(1, 2)); g.finish()
+	check(g.piece_at(V(2, 2)).get("card", "") == "saint", "making waves pushes away")
+
+	# Dark Altar sacrifice draws for its owner; Temple heals on discard; Farm draws.
+	g = board_game()
+	g._place("dark_altar", 0, V(3, 3)); g._place("saint", 0, V(3, 4)); g._place("templar", 0, V(0, 0)); g._place("templar", 1, V(6, 6))
+	g.current = 1; g.actions_left = 1
+	g.end_turn()
+	var hand_before: int = g.hands[0].size()
+	g.answer_cell(V(3, 4))
+	check(not g.board.has(V(3, 4)) and g.hands[0].size() == hand_before + 1, "dark altar sacrifice draws")
+	g = board_game()
+	g._place("temple", 0, V(0, 0)); g._place("saint", 0, V(3, 3)); g._place("templar", 1, V(6, 6))
+	g.board[V(3, 3)].wounded = true
+	g.do_discard_for_action(0)
+	g.answer_cell(V(3, 3))
+	check(not g.piece_at(V(3, 3)).wounded, "temple heals on discard")

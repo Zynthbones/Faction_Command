@@ -7,8 +7,20 @@ var detail: CardDetail
 var status_label: Label
 var log_label: RichTextLabel
 var hand_box: HBoxContainer
+
+var prompt_panel: PanelContainer
+var prompt_title: Label
+var prompt_label: Label
+var prompt_options: HFlowContainer
+var btn_finish: Button
+var btn_skip: Button
+var btn_cancel: Button
+
 var btn_done: Button
 var btn_draw: Button
+var btn_activate: Button
+var ability_box: VBoxContainer
+var btn_bombard: Button
 var btn_discard: Button
 var btn_play_action: Button
 var btn_end: Button
@@ -16,8 +28,10 @@ var overlay: ColorRect
 var overlay_label: Label
 var overlay_button: Button
 
-var selected_hand := -1
+var selected_hand := -1          # index into hand
+var selected_archive := -1       # index into archive
 var selected_cell := Vector2i(-1, -1)
+var bombard_mode := false
 var _shown_player := -1
 
 
@@ -34,10 +48,9 @@ func _new_game() -> void:
 	var d1: Array = Session.decks[0] if not Session.decks[0].is_empty() else GameState.random_deck(randi())
 	var d2: Array = Session.decks[1] if not Session.decks[1].is_empty() else GameState.random_deck(randi())
 	game.new_game(d1, d2)
-	detail.clear()
-	selected_hand = -1
-	selected_cell = Vector2i(-1, -1)
+	_clear_selection()
 	_shown_player = -1
+	detail.clear()
 	_refresh()
 
 
@@ -63,14 +76,43 @@ func _build_ui() -> void:
 	top.add_theme_constant_override("separation", 12)
 	root.add_child(top)
 
-	# Left: selected card details.
+	# Left: status, choice prompt, card details.
 	var left := VBoxContainer.new()
 	left.custom_minimum_size = Vector2(460, 0)
 	top.add_child(left)
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.add_theme_font_size_override("font_size", 30)
+	status_label.add_theme_font_size_override("font_size", 28)
 	left.add_child(status_label)
+
+	prompt_panel = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("3a2f55")
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(12)
+	prompt_panel.add_theme_stylebox_override("panel", sb)
+	left.add_child(prompt_panel)
+	var pv := VBoxContainer.new()
+	prompt_panel.add_child(pv)
+	prompt_title = Label.new()
+	prompt_title.add_theme_font_size_override("font_size", 26)
+	prompt_title.add_theme_color_override("font_color", Color("ffd400"))
+	prompt_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pv.add_child(prompt_title)
+	prompt_label = Label.new()
+	prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	prompt_label.add_theme_font_size_override("font_size", 22)
+	pv.add_child(prompt_label)
+	prompt_options = HFlowContainer.new()
+	pv.add_child(prompt_options)
+	var prow := HBoxContainer.new()
+	pv.add_child(prow)
+	btn_finish = _button(prow, "Done", func(): game.finish(); _after_action())
+	btn_skip = _button(prow, "Skip", func(): game.skip(); _after_action())
+	btn_cancel = _button(prow, "Cancel", func(): game.cancel(); _after_action())
+	for b in [btn_finish, btn_skip, btn_cancel]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
 	detail = CardDetail.new()
 	detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(detail)
@@ -84,15 +126,24 @@ func _build_ui() -> void:
 	top.add_child(board)
 
 	# Right: buttons and log.
+	var right_scroll := ScrollContainer.new()
+	right_scroll.custom_minimum_size = Vector2(400, 0)
+	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	top.add_child(right_scroll)
 	var right := VBoxContainer.new()
-	right.custom_minimum_size = Vector2(380, 0)
-	right.add_theme_constant_override("separation", 10)
-	top.add_child(right)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 8)
+	right_scroll.add_child(right)
 	btn_done = _button(right, "Done placing", _on_done)
-	btn_draw = _button(right, "Draw a card (1 action)", _on_draw)
+	ability_box = VBoxContainer.new()
+	right.add_child(ability_box)
+	btn_bombard = _button(right, "Shell an empty square", func(): bombard_mode = not bombard_mode; _refresh())
+	btn_activate = _button(right, "Activate all Actives (1 action)", func(): game.do_activate(); _after_action())
+	btn_draw = _button(right, "Draw a card (1 action)", func(): game.do_draw(); _after_action())
 	btn_discard = _button(right, "Discard selected (+1 action)", _on_discard)
 	btn_play_action = _button(right, "Play selected action", _on_play_action)
-	btn_end = _button(right, "End turn", _on_end_turn)
+	btn_end = _button(right, "End turn", func(): game.end_turn(); _after_action())
 	var row := HBoxContainer.new()
 	right.add_child(row)
 	var b_new := _button(row, "Restart", _new_game)
@@ -101,13 +152,14 @@ func _build_ui() -> void:
 	b_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	log_label = RichTextLabel.new()
 	log_label.scroll_following = true
+	log_label.custom_minimum_size = Vector2(0, 260)
 	log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	log_label.add_theme_font_size_override("normal_font_size", 18)
 	right.add_child(log_label)
 
-	# Bottom: the hand.
+	# Bottom: the hand (and archive).
 	var hand_scroll := ScrollContainer.new()
-	hand_scroll.custom_minimum_size = Vector2(0, 190)
+	hand_scroll.custom_minimum_size = Vector2(0, 170)
 	hand_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root.add_child(hand_scroll)
 	hand_box = HBoxContainer.new()
@@ -138,7 +190,8 @@ func _build_ui() -> void:
 func _button(parent: Control, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 72)
+	b.custom_minimum_size = Vector2(0, 68)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
@@ -146,7 +199,20 @@ func _button(parent: Control, text: String, cb: Callable) -> Button:
 
 # ---------------------------------------------------------------- input
 
+func _after_action() -> void:
+	_clear_selection()
+	_refresh()
+
+
 func _on_cell_tapped(c: Vector2i) -> void:
+	var req := game.current_request()
+	if not req.is_empty():
+		if req.kind == "cell" and req.options.has(c):
+			game.answer_cell(c)
+		else:
+			_show_piece(c)
+		_refresh()
+		return
 	if game.phase == GameState.Phase.SETUP:
 		if selected_hand >= 0 and game.setup_place(selected_hand, c):
 			_clear_selection()
@@ -157,52 +223,49 @@ func _on_cell_tapped(c: Vector2i) -> void:
 	if game.phase != GameState.Phase.PLAY:
 		return
 	if GameState.in_bounds(selected_cell):
-		if game.legal_attacks(selected_cell).has(c):
+		if game.legal_attacks(selected_cell, bombard_mode).has(c):
 			game.do_attack(selected_cell, c)
-			_clear_selection()
-			_refresh()
+			_after_action()
 			return
-		if game.legal_moves(selected_cell).has(c):
+		if not bombard_mode and game.legal_moves(selected_cell).has(c):
 			game.do_move(selected_cell, c)
-			_clear_selection()
-			_refresh()
+			_after_action()
 			return
 	if selected_hand >= 0 and game.playable_cells(game.current).has(c):
 		game.do_play(selected_hand, c)
-		_clear_selection()
-		_refresh()
+		_after_action()
+		return
+	if selected_archive >= 0 and game.playable_cells(game.current).has(c):
+		game.do_play(selected_archive, c, true)
+		_after_action()
 		return
 	var p := game.piece_at(c)
 	_clear_selection()
-	if not p.is_empty() and p.owner == game.current and game.card_of(p).type == "unit":
+	if not p.is_empty() and p.owner == game.current:
 		selected_cell = c
 	_show_piece(c)
 	_refresh()
 
 
-func _on_hand_pressed(i: int) -> void:
+func _on_hand_pressed(i: int, archive: bool) -> void:
 	selected_cell = Vector2i(-1, -1)
-	selected_hand = -1 if selected_hand == i else i
-	if selected_hand >= 0:
-		_show_card(CardDB.get_card(game.hands[game.current][i]), false)
+	bombard_mode = false
+	if archive:
+		selected_hand = -1
+		selected_archive = -1 if selected_archive == i else i
+		if selected_archive >= 0:
+			detail.show_card(CardDB.get_card(game.archives[game.current][i]))
+	else:
+		selected_archive = -1
+		selected_hand = -1 if selected_hand == i else i
+		if selected_hand >= 0:
+			detail.show_card(CardDB.get_card(game.hands[game.current][i]))
 	_refresh()
 
 
 func _on_done() -> void:
 	if game.setup_done():
 		_clear_selection()
-	_refresh()
-
-
-func _on_draw() -> void:
-	game.do_draw()
-	_clear_selection()
-	_refresh()
-
-
-func _on_end_turn() -> void:
-	game.end_turn()
-	_clear_selection()
 	_refresh()
 
 
@@ -213,9 +276,16 @@ func _on_discard() -> void:
 
 
 func _on_play_action() -> void:
-	if selected_hand >= 0 and game.do_play(selected_hand):
-		_clear_selection()
-	_refresh()
+	if selected_hand >= 0:
+		game.do_play(selected_hand)
+	elif selected_archive >= 0:
+		game.do_play(selected_archive, Vector2i(-1, -1), true)
+	_after_action()
+
+
+func _on_ability(c: Vector2i, effect_id: String) -> void:
+	game.do_ability(c, effect_id)
+	_after_action()
 
 
 func _on_overlay_pressed() -> void:
@@ -228,7 +298,9 @@ func _on_overlay_pressed() -> void:
 
 func _clear_selection() -> void:
 	selected_hand = -1
+	selected_archive = -1
 	selected_cell = Vector2i(-1, -1)
+	bombard_mode = false
 
 
 # ---------------------------------------------------------------- display
@@ -237,15 +309,12 @@ func _show_piece(c: Vector2i) -> void:
 	var p := game.piece_at(c)
 	if p.is_empty():
 		return
-	_show_card(game.card_of(p), p.wounded, p.owner)
-
-
-func _show_card(card: Dictionary, wounded: bool, owner: int = -1) -> void:
-	detail.show_card(card, wounded, owner)
+	detail.show_card(game.card_of(p), p.wounded, p.owner)
 
 
 func _refresh() -> void:
 	var cur := game.current
+	var req := game.current_request()
 	# Overlay: hide the next player's hand until they tap.
 	if game.phase == GameState.Phase.OVER:
 		overlay.visible = true
@@ -260,48 +329,106 @@ func _refresh() -> void:
 
 	var setup := game.phase == GameState.Phase.SETUP
 	var playing := game.phase == GameState.Phase.PLAY
+	var choosing := not req.is_empty()
 	if setup:
-		status_label.text = "Player %d: place starting cards (%d of %d). Tap a card, then a highlighted square in your first two rows." % [cur + 1, game.setup_placed[cur], GameState.SETUP_PIECES]
+		status_label.text = "Player %d: place starting cards (%d of %d). Tap a card, then a green square in your first two rows." % [cur + 1, game.setup_placed[cur], GameState.SETUP_PIECES]
 	elif playing:
-		status_label.text = "Player %d (%s)   Actions: %d   Deck: %d   Discard: %d" % [cur + 1, "blue" if cur == 0 else "red", game.actions_left, game.decks[cur].size(), game.discards[cur].size()]
+		status_label.text = "Player %d (%s)   Actions: %d\nDeck %d   Discard %d   Archive %d" % [cur + 1, "blue" if cur == 0 else "red", game.actions_left, game.decks[cur].size(), game.discards[cur].size(), game.archives[cur].size()]
 
-	var sel_card: Dictionary = CardDB.get_card(game.hands[cur][selected_hand]) if selected_hand >= 0 and selected_hand < game.hands[cur].size() else {}
-	btn_done.visible = setup
+	# Choice prompt
+	prompt_panel.visible = choosing
+	for ch in prompt_options.get_children():
+		ch.queue_free()
+	if choosing:
+		var who := "" if req.player == cur else "  (Player %d decides)" % (req.player + 1)
+		prompt_title.text = req.title + who
+		prompt_label.text = req.prompt
+		if req.kind == "option":
+			for i in req.options.size():
+				var b := Button.new()
+				b.text = req.options[i]
+				b.custom_minimum_size = Vector2(0, 64)
+				b.pressed.connect(func(): game.answer_option(i); _refresh())
+				prompt_options.add_child(b)
+		btn_finish.visible = req.can_finish
+		btn_skip.visible = req.can_skip
+		btn_cancel.visible = req.can_cancel
+
+	var sel_card: Dictionary = {}
+	if selected_hand >= 0 and selected_hand < game.hands[cur].size():
+		sel_card = CardDB.get_card(game.hands[cur][selected_hand])
+	elif selected_archive >= 0 and selected_archive < game.archives[cur].size():
+		sel_card = CardDB.get_card(game.archives[cur][selected_archive])
+	var can_act := game.can_act()
+	btn_done.visible = setup and not choosing
 	btn_done.disabled = game.setup_placed[cur] == 0
-	btn_draw.visible = playing
-	btn_discard.visible = playing
-	btn_discard.disabled = sel_card.is_empty() or game.discards_this_turn >= GameState.MAX_DISCARDS_PER_TURN
-	btn_play_action.visible = playing
-	btn_play_action.disabled = sel_card.is_empty() or sel_card.type != "action"
-	btn_end.visible = playing
+	for b in [btn_draw, btn_end, btn_discard, btn_play_action, btn_activate]:
+		b.visible = playing and not choosing
+	btn_draw.disabled = not can_act
+	btn_activate.disabled = not can_act or not game.has_actives(cur)
+	btn_discard.disabled = selected_hand < 0 or game.discards_this_turn >= GameState.MAX_DISCARDS_PER_TURN
+	btn_play_action.disabled = not can_act or sel_card.is_empty() or sel_card.type != "action"
 
-	# Hand
+	# Abilities of the selected piece
+	for ch in ability_box.get_children():
+		ch.queue_free()
+	btn_bombard.visible = false
+	if playing and not choosing and GameState.in_bounds(selected_cell) and game.board.has(selected_cell):
+		for a in game.abilities_at(selected_cell):
+			var b := _button(ability_box, "Use %s (1 action)" % a[1], _on_ability.bind(selected_cell, a[0]))
+			b.disabled = not can_act
+		if game.piece_at(selected_cell).card == "bombardier":
+			btn_bombard.visible = true
+			btn_bombard.text = "Back to normal moves" if bombard_mode else "Shell an empty square"
+
+	# Hand and archive
 	for ch in hand_box.get_children():
 		ch.queue_free()
 	for i in game.hands[cur].size():
-		var card := CardDB.get_card(game.hands[cur][i])
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(190, 170)
-		b.toggle_mode = true
-		b.button_pressed = i == selected_hand
-		var stats: String = "Off %d / Def %d" % [card.off, card.def] if card.type == "unit" else card.type
-		b.text = "%s\n%s\n%s" % [card.name, card.title, stats]
-		b.pressed.connect(_on_hand_pressed.bind(i))
-		hand_box.add_child(b)
+		_hand_button(game.hands[cur][i], i, false, i == selected_hand)
+	if not game.archives[cur].is_empty():
+		var l := Label.new()
+		l.text = "Archive%s:" % ("" if game.has_library(cur) else " (needs a library)")
+		hand_box.add_child(l)
+		for i in game.archives[cur].size():
+			_hand_button(game.archives[cur][i], i, true, i == selected_archive)
 
 	# Board highlights
 	board.selected = selected_cell
 	board.moves = []
 	board.attacks = []
 	board.places = []
-	if GameState.in_bounds(selected_cell) and playing:
-		board.moves = game.legal_moves(selected_cell)
-		board.attacks = game.legal_attacks(selected_cell)
-	if not sel_card.is_empty():
-		if setup and sel_card.type != "action":
-			board.places = game.setup_cells(cur)
-		elif playing and sel_card.type != "action":
-			board.places = game.playable_cells(cur)
+	board.choices = []
+	if choosing:
+		if req.kind == "cell":
+			board.choices = req.options
+	else:
+		var p := game.piece_at(selected_cell)
+		if GameState.in_bounds(selected_cell) and playing and not p.is_empty() and game.card_of(p).type == "unit":
+			if bombard_mode:
+				board.attacks = game.legal_attacks(selected_cell, true)
+			else:
+				board.moves = game.legal_moves(selected_cell)
+				board.attacks = game.legal_attacks(selected_cell)
+		if not sel_card.is_empty() and sel_card.type != "action":
+			if setup:
+				board.places = game.setup_cells(cur)
+			elif playing and (selected_hand >= 0 or game.has_library(cur)):
+				board.places = game.playable_cells(cur)
 	board.queue_redraw()
 
-	log_label.text = "\n".join(game.log_lines.slice(maxi(0, game.log_lines.size() - 40)))
+	log_label.text = "\n".join(game.log_lines.slice(maxi(0, game.log_lines.size() - 60)))
+
+
+func _hand_button(id: String, i: int, archive: bool, pressed: bool) -> void:
+	var card := CardDB.get_card(id)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(190, 150)
+	b.toggle_mode = true
+	b.button_pressed = pressed
+	var stats: String = "Off %d / Def %d" % [card.off, card.def] if card.type == "unit" else card.type.capitalize()
+	b.text = "%s\n%s" % [card.name, stats]
+	if archive:
+		b.modulate = Color(0.85, 0.9, 1.0)
+	b.pressed.connect(_on_hand_pressed.bind(i, archive))
+	hand_box.add_child(b)

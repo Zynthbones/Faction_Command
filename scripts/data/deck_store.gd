@@ -22,13 +22,13 @@ static func default_decks() -> Array:
 	return [
 		{"name": "Vanguard", "builtin": true, "cards": _deck([
 			["templar", 3], ["bulwark", 3], ["demon", 3], ["imperator", 3], ["mercenary", 3],
-			["radiant", 3], ["machine", 3], ["mariner", 3], ["corrupted", 3], ["iterator", 3]])},
+			["architect", 3], ["machine", 3], ["mariner", 3], ["corrupted", 3], ["iterator", 3]])},
 		{"name": "Skirmishers", "builtin": true, "cards": _deck([
 			["aviator", 3], ["saint", 3], ["jester", 3], ["mariner", 3], ["machine", 3],
-			["mercenary", 3], ["gambler", 3], ["engineer", 3], ["cryptid", 3], ["archivist", 3]])},
+			["mercenary", 3], ["gambler", 3], ["siege_engineer", 3], ["hermit", 3], ["archivist", 3]])},
 		{"name": "Swarm", "builtin": true, "cards": _deck([
 			["broodlord", 3], ["hornet", 3], ["iterator", 3], ["corrupted", 3], ["demon", 3],
-			["jester", 3], ["engineer", 3], ["gambler", 3], ["templar", 3], ["archivist", 3]])},
+			["jester", 3], ["siege_engineer", 3], ["gambler", 3], ["templar", 3], ["archivist", 3]])},
 	]
 
 static func load_user_decks() -> Array:

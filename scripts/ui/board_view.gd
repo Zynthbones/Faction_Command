@@ -16,6 +16,8 @@ var selected := Vector2i(-1, -1)
 var moves: Array = []
 var attacks: Array = []
 var places: Array = []
+var choices: Array = []
+const CHOICE_COLOR := Color(0.8, 0.35, 1.0, 0.55)
 
 func cell_size() -> float:
 	return minf(size.x, size.y) / GameState.SIZE
@@ -57,6 +59,9 @@ func _draw() -> void:
 		draw_rect(cell_rect(c), MOVE_COLOR)
 	for c in attacks:
 		draw_rect(cell_rect(c), ATTACK_COLOR)
+	for c in choices:
+		draw_rect(cell_rect(c), CHOICE_COLOR)
+		draw_rect(cell_rect(c).grow(-3), Color("d68cff"), false, 4.0)
 	for c in game.board:
 		_draw_piece(c, game.board[c], font, cs)
 	if GameState.in_bounds(selected):
