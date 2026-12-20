@@ -17,6 +17,7 @@ const LIGHT_NUDGE := 8.0     # extra degrees at each turn end
 const LIGHT_PITCH := -40.0
 const TILT_YAW := 4.0        # degrees the view turns toward the cursor at the board's edge
 const TILT_PITCH := 3.0
+const BADGE_OUTLINE := 0.035  # black outline around the sword and shield badges
 
 var game: GameState
 var viewer := 0                   # whose side the camera sits on
@@ -747,20 +748,11 @@ func _draw_stats() -> void:
 
 
 func _badge(parent: Node3D, offset: Vector3, pts: PackedVector2Array, text: String) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for idx in Geometry2D.triangulate_polygon(pts):
-		st.add_vertex(Vector3(pts[idx].x, pts[idx].y, 0))
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	var m := _flat(Color.WHITE)
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.no_depth_test = true
-	m.render_priority = 1
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.position = offset
-	parent.add_child(mi)
+	# Black outline: the same shape grown outward with sharp (mitred) corners, drawn behind.
+	var grown := Geometry2D.offset_polygon(pts, BADGE_OUTLINE, Geometry2D.JOIN_MITER)
+	if not grown.is_empty():
+		_badge_shape(parent, offset, grown[0], Color.BLACK, 0)
+	_badge_shape(parent, offset, pts, Color.WHITE, 1)
 	var l := Label3D.new()
 	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	l.text = text
@@ -774,6 +766,23 @@ func _badge(parent: Node3D, offset: Vector3, pts: PackedVector2Array, text: Stri
 	l.pixel_size = 0.004
 	l.position = offset
 	parent.add_child(l)
+
+
+func _badge_shape(parent: Node3D, offset: Vector3, pts: PackedVector2Array, col: Color, priority: int) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for idx in Geometry2D.triangulate_polygon(pts):
+		st.add_vertex(Vector3(pts[idx].x, pts[idx].y, 0))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := _flat(col)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.no_depth_test = true
+	m.render_priority = priority
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = offset
+	parent.add_child(mi)
 
 
 func _sword() -> PackedVector2Array:
