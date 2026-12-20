@@ -5,9 +5,10 @@ extends Control
 ## is done. After the last step the normal AI takes over.
 ## Presentation only: it reads GameState and lets main.gd send the player's actions as usual.
 
-const MERC_START := Vector2i(3, 1)    # D2
-const MERC_STEP := Vector2i(3, 2)     # D3
-const TARGET := Vector2i(6, 5)        # G6, enemy Templar
+const UNIT_START := Vector2i(3, 1)    # D2, your Templar
+const UNIT_STEP := Vector2i(3, 3)     # D4, two squares ahead
+const TARGET_SETUP := Vector2i(4, 5)  # E6, where the enemy Imperator is placed
+const TARGET := Vector2i(4, 4)        # E5, where it waits (diagonal to D4)
 const BULWARK := Vector2i(1, 1)       # B2, a resource space
 const P1_DECK := ["imperator", "hero", "warrior", "bulwark", "demon", "templar", "mercenary", "smite", "heal", "shield"]
 
@@ -17,6 +18,7 @@ var scripted := true
 var step := -1
 var _steps: Array = []
 var _mark := 0                        # turn number when the current step began
+var _hand_mark := 0                   # hand size when the current step began
 
 
 func _init(p_main: Control) -> void:
@@ -43,18 +45,20 @@ func start() -> void:
 	var deck := []
 	for i in 3:
 		deck.append_array(P1_DECK)
-	deck.append_array(["library", "smite", "templar", "mercenary", "bulwark"])   # drawn first, starting hand
 	var deck2: Array = DeckStore.default_decks()[0].cards.duplicate()
 	g.new_game(deck, deck2, 11, 0)
-	g.hands[0] = ["bulwark", "mercenary", "templar", "smite", "library"]
-	g.hands[1] = ["templar", "bulwark", "hero", "smite", "heal"]
+	g.hands[0] = ["bulwark", "templar", "imperator", "smite", "library"]
+	g.hands[1] = ["imperator", "bulwark", "hero", "smite", "heal"]
 	# Players alternate placing: white, black, white, black, then both done.
 	g.setup_place(0, BULWARK)
-	g.setup_place(0, TARGET)
-	g.setup_place(0, MERC_START)
+	g.setup_place(0, TARGET_SETUP)
+	g.setup_place(0, UNIT_START)
 	g.setup_place(0, Vector2i(1, 6))
 	g.setup_done()
 	g.setup_done()
+	# The enemy Imperator waits one row further forward, where the Templar can reach it.
+	g.board[TARGET] = g.board[TARGET_SETUP]
+	g.board.erase(TARGET_SETUP)
 	main.ai = [false, true]
 	main.paused = true
 	main.intro = false
@@ -73,23 +77,23 @@ func _build_steps() -> Array:
 	var g: GameState = main.game
 	return [
 		{"text": "Welcome to Faction Command. You are white, at the bottom. You win when the other player has no units left on the board.\n\nWhile you learn, black will not fight back.", "next": true},
-		{"text": "Tap your [b]Mercenary[/b], the dagger shape in the glowing square.",
-			"cells": [MERC_START], "done": func(): return main.selected_cell == MERC_START},
-		{"text": "Above it, the sword shows its offense (3) and the shield its defense (2). Hover over any unit to see these.\n\nThe card on the left shows every move it has.", "next": true},
-		{"text": "Each turn you get [b]1 action[/b]. Hexagons are moves. Tap the glowing hexagon in front of the Mercenary, then tap it again to confirm.",
-			"cells": [MERC_STEP], "done": func(): return g.piece_at(MERC_STEP).get("card", "") == "mercenary"},
-		{"text": "That used your action, so your turn ended. Black passed.\n\nTriangles are attacks. The Mercenary attacks along its diagonals, as far as the first piece.", "next": true},
-		{"text": "Tap the Mercenary, then tap the triangle on the black Templar (tap it twice to confirm).",
-			"cells": [MERC_STEP, TARGET], "done": func(): return g.piece_at(TARGET).get("wounded", false)},
-		{"text": "An attack kills only when the offense is [b]higher[/b] than the target's defense. 3 against 3 only wounds it, and the Mercenary moved as close as it could.\n\nA wounded unit dies to any attack.", "next": true},
+		{"text": "Tap your [b]Templar[/b], the tall piece in the glowing square.",
+			"cells": [UNIT_START], "done": func(): return main.selected_cell == UNIT_START},
+		{"text": "Above it, the sword shows its offense (2) and the shield its defense (3). Hover over any unit to see these.\n\nThe card on the left shows its moves: the Templar steps 1 or 2 squares straight, and attacks the squares diagonally next to it.", "next": true},
+		{"text": "Each turn you get [b]1 action[/b]. Hexagons are moves. Tap the glowing hexagon two squares ahead, then tap it again to confirm.",
+			"cells": [UNIT_STEP], "done": func(): return g.piece_at(UNIT_STEP).get("card", "") == "templar"},
+		{"text": "That used your action, so your turn ended. Black passed.\n\nTriangles are attacks. The black Imperator is now diagonally next to your Templar.", "next": true},
+		{"text": "Tap the Templar, then tap the triangle on the black Imperator (tap it twice to confirm).",
+			"cells": [UNIT_STEP, TARGET], "done": func(): return g.piece_at(TARGET).get("wounded", false)},
+		{"text": "An attack kills only when the offense is [b]higher[/b] than the target's defense. 2 against 2 only wounds it.\n\nA wounded unit dies to any attack.", "next": true},
 		{"text": "You can discard up to 2 cards a turn for 1 extra action each. Tap [b]Smite[/b] in your hand, then [b]Discard selected[/b].",
 			"hand": "smite", "buttons": ["btn_discard"], "done": func(): return g.discards_this_turn >= 1},
-		{"text": "You have 2 actions now. Finish the wounded Templar: tap the Mercenary, then the triangle.",
-			"cells": [Vector2i(5, 4), TARGET], "done": func(): return g.piece_at(TARGET).get("owner", 0) != 1},
-		{"text": "Your Bulwark stands on a [b]resource space[/b] (a raised square), so drawing gives you 2 cards. Tap [b]Draw 2[/b].",
-			"buttons": ["btn_draw"], "done": func(): return g.turn_number > _mark},
-		{"text": "To play a unit or building you need a unit on a resource space. Tap [b]Templar[/b] in your hand, then a grey hexagon next to your Bulwark.",
-			"hand": "templar", "places": true, "done": func(): return not g.pending.is_empty() or g.turn_number > _mark},
+		{"text": "You have 2 actions now. Finish the wounded Imperator: tap the Templar, then the triangle.",
+			"cells": [UNIT_STEP, TARGET], "done": func(): return g.piece_at(TARGET).get("owner", 0) != 1},
+		{"text": "The kill moved your Templar onto that square, and its [b]Passive[/b] gave you an action back.\n\nYour Bulwark stands on a [b]resource space[/b] (a raised square), so drawing gives you 2 cards. Tap [b]Draw 2[/b].",
+			"buttons": ["btn_draw"], "done": func(): return g.hands[0].size() > _hand_mark or g.turn_number > _mark},
+		{"text": "To play a unit or building you need a unit on a resource space. Tap [b]Imperator[/b] in your hand, then a grey hexagon next to your Bulwark.",
+			"hand": "imperator", "places": true, "done": func(): return not g.pending.is_empty() or g.turn_number > _mark},
 		{"text": "After playing a unit you discard a card. Pick one.",
 			"buttons": ["prompt_panel"], "done": func(): return g.pending.is_empty()},
 		{"text": "Some cards have an [b]Ability[/b] (1 action each) or an [b]Active[/b] (all of yours fire at once with Activate). Select a piece and its ability buttons appear on the right.", "next": true},
@@ -100,6 +104,7 @@ func _build_steps() -> Array:
 func _go(i: int) -> void:
 	step = i
 	_mark = main.game.turn_number
+	_hand_mark = main.game.hands[0].size()
 	if step >= _steps.size():
 		_finish()
 		return
