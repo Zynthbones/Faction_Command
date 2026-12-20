@@ -15,6 +15,7 @@ func _init() -> void:
 	test_full_random_games()
 	test_decks()
 	test_effects()
+	test_actions()
 	print("Rules tests: %s" % ("all passed" if failures == 0 else "%d failed" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -157,7 +158,8 @@ func test_full_random_games() -> void:
 			for i in g.hands[g.current].size():
 				var t: String = CardDB.get_card(g.hands[g.current][i]).type
 				if t == "action":
-					options.append(["p", i, Vector2i(-1, -1)])
+					if g.action_playable(g.hands[g.current][i], g.current):
+						options.append(["p", i, Vector2i(-1, -1)])
 				else:
 					for c in g.playable_cells(g.current):
 						options.append(["p", i, c])
@@ -387,3 +389,88 @@ func test_effects() -> void:
 	g.do_discard_for_action(0)
 	g.answer_cell(V(3, 3))
 	check(not g.piece_at(V(3, 3)).wounded, "temple heals on discard")
+
+
+func test_actions() -> void:
+	# Cancel returns the card and the action.
+	var g := board_game()
+	g._place("templar", 0, V(3, 3)); g._place("templar", 1, V(6, 6))
+	g.hands[0] = ["smite"]
+	g.do_play(0)
+	g.cancel()
+	check(g.hands[0] == ["smite"] and g.actions_left == 1, "cancel returns action card")
+	# Smite wounds.
+	g.do_play(0)
+	g.answer_cell(V(6, 6))
+	check(g.piece_at(V(6, 6)).wounded and g.discards[0].has("smite"), "smite wounds and is discarded")
+
+	# Swap rotates units.
+	g = board_game()
+	g._place("templar", 0, V(0, 0)); g._place("saint", 1, V(6, 6))
+	g.hands[0] = ["swap"]
+	g.do_play(0); g.answer_cell(V(0, 0)); g.answer_cell(V(6, 6)); g.finish()
+	check(g.piece_at(V(6, 6)).card == "templar" and g.piece_at(V(0, 0)).card == "saint", "swap")
+
+	# Slide moves as far as possible.
+	g = board_game()
+	g._place("templar", 0, V(0, 0)); g._place("saint", 0, V(0, 1)); g._place("templar", 1, V(6, 6))
+	g.hands[0] = ["slide"]
+	g.do_play(0); g.answer_cell(V(0, 0)); g.answer_cell(V(0, 1)); g.finish(); g.answer_option(0)
+	check(g.piece_at(V(0, 6)).card == "saint" and g.piece_at(V(0, 5)).card == "templar", "slide up stacks")
+
+	# Mugging only after a unit died this turn.
+	g = board_game()
+	g._place("demon", 0, V(3, 3)); g._place("saint", 1, V(3, 4)); g._place("templar", 1, V(6, 6))
+	g.hands[0] = ["mugging"]
+	check(not g.action_playable("mugging", 0), "mugging needs a death")
+	g.actions_left = 2
+	g.do_attack(V(3, 3), V(3, 4))
+	check(g.action_playable("mugging", 0), "mugging after a kill")
+	var hand: int = g.hands[0].size()
+	g.do_play(0)
+	g.answer_option(0)
+	check(g.hands[0].size() == hand - 1 + 2 and g.hands[1].is_empty(), "mugging: opponent discards, you draw two")
+
+	# Transform swaps a piece for a hand card of the same type.
+	g = board_game()
+	g._place("saint", 0, V(3, 3)); g._place("templar", 1, V(6, 6))
+	g.hands[0] = ["transform", "demon"]
+	g.do_play(0); g.answer_cell(V(3, 3)); g.answer_option(0)
+	check(g.piece_at(V(3, 3)).card == "demon" and g.hands[0].has("saint"), "transform")
+
+	# Explode kills your unit and hits around it.
+	g = board_game()
+	g._place("saint", 0, V(3, 3)); g._place("templar", 0, V(0, 0)); g._place("saint", 1, V(4, 4)); g._place("templar", 1, V(6, 6))
+	g.hands[0] = ["explode"]
+	g.do_play(0); g.answer_cell(V(3, 3)); g.answer_option(0)
+	check(not g.board.has(V(3, 3)) and not g.board.has(V(4, 4)), "explode diagonal")
+
+	# Banish returns to hand; Shield blocks attacks.
+	g = board_game()
+	g._place("saint", 0, V(3, 3)); g._place("templar", 1, V(3, 4)); g._place("templar", 1, V(6, 6))
+	g.hands[0] = ["banish"]
+	g.do_play(0); g.answer_cell(V(3, 4)); g.finish()
+	check(not g.board.has(V(3, 4)) and g.hands[1].has("templar"), "banish")
+	g = board_game()
+	g._place("demon", 0, V(3, 3)); g._place("saint", 1, V(3, 4)); g._place("templar", 1, V(6, 6))
+	g.current = 1; g.actions_left = 1
+	g.hands[1] = ["shield"]
+	g.do_play(0); g.answer_cell(V(3, 4)); g.finish()
+	g.do_attack(V(3, 3), V(3, 4))
+	check(g.piece_at(V(3, 4)).card == "saint" and not g.piece_at(V(3, 4)).wounded, "shield blocks")
+
+	# Quake respects the Architect; Arson after a building falls; Hermit gains an action.
+	g = board_game()
+	g._place("farm", 1, V(3, 4)); g._place("architect", 1, V(3, 5)); g._place("mine", 1, V(0, 6)); g._place("templar", 0, V(0, 0))
+	g.hands[0] = ["quake", "arson"]
+	g.actions_left = 2
+	g.do_play(0); g.answer_cell(V(3, 4)); g.answer_cell(V(0, 6)); g.finish()
+	check(g.board.has(V(3, 4)) and not g.board.has(V(0, 6)), "quake")
+	check(g.action_playable("arson", 0), "arson after a building is destroyed")
+	g.do_play(0); g.answer_cell(V(0, 6))
+	check(g.piece_at(V(0, 6)).card == "fire", "arson fire")
+	g = board_game()
+	g._place("hermit", 0, V(3, 3)); g._place("saint", 1, V(4, 4)); g._place("templar", 1, V(6, 6))
+	g.hands[0] = ["smite"]
+	g.do_play(0); g.answer_cell(V(4, 4))
+	check(g.current == 0 and g.actions_left == 1, "hermit gains an action")

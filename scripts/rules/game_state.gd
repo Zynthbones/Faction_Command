@@ -37,6 +37,8 @@ var archives: Array = [[], []]
 var board: Dictionary = {}          # Vector2i -> piece Dictionary
 var pending: Array = []             # effects waiting for a choice
 var delayed: Array = []             # Charge Gun shots
+var unit_died_turn := -1            # for Mugging
+var building_deaths: Array = []     # [{turn, cell}] for Arson
 var log_lines: Array[String] = []
 
 var _next_piece_id := 1
@@ -56,6 +58,8 @@ func new_game(deck_p1: Array, deck_p2: Array, rng_seed: int = 0) -> void:
 	board = {}
 	pending = []
 	delayed = []
+	unit_died_turn = -1
+	building_deaths = []
 	log_lines = []
 	winner = -1
 	turn_number = 0
@@ -270,7 +274,7 @@ func _anchors(player: int) -> Array:
 	var out := []
 	for c in board:
 		var p: Dictionary = board[c]
-		if p.owner != player or not _is_unit(p) or p.card == "warrior":
+		if p.owner != player or not _is_unit(p) or p.card == "warrior" or p.get("token", false):
 			continue
 		if RESOURCE_SPACES.has(c) or _adjacent_has(c, "camp", player):
 			out.append(c)
@@ -403,11 +407,15 @@ func do_play(index: int, cell: Vector2i = Vector2i(-1, -1), from_archive := fals
 	var id: String = src[index]
 	var card := CardDB.get_card(id)
 	if card.type == "action":
+		if not action_playable(id, current):
+			return false
 		src.remove_at(index)
-		discards[current].append(id)
-		_log("P%d plays %s. (Action effects are not built yet.)" % [current + 1, card.name])
-		if _count_owned(current, "observatory") > 0:
-			_archive_add(current, _count_owned(current, "observatory"))
+		actions_left -= 1
+		_log("P%d plays %s." % [current + 1, card.name])
+		pending.append({"kind": "act_" + id, "player": current, "src": Vector2i(-1, -1), "card": id,
+			"picks": [], "data": {"card_id": id, "from_archive": from_archive}, "optional": false, "refund": true})
+		_pump()
+		return true
 	else:
 		if not playable_cells(current).has(cell):
 			return false
@@ -549,8 +557,10 @@ func cancel() -> bool:
 	var req := current_request()
 	if req.is_empty() or not req.can_cancel:
 		return false
-	pending.pop_front()
-	actions_left += 1
+	var e: Dictionary = pending.pop_front()
+	if not e.data.get("free", false):
+		actions_left += 1
+	_return_action_card(e)
 	_log("Cancelled.")
 	_pump()
 	return true
@@ -575,6 +585,8 @@ func _opt_req(prompt: String, options: Array) -> Dictionary:
 
 ## The next choice an effect needs, or {} when it is ready to resolve.
 func _request(e: Dictionary) -> Dictionary:
+	if e.kind.begins_with("act_"):
+		return _action_request(e)
 	var src: Vector2i = e.src
 	var picks: Array = e.picks
 	var me: int = e.player
@@ -715,6 +727,15 @@ func _request(e: Dictionary) -> Dictionary:
 			if picks.size() >= 1: return {}
 			var opts := board.keys().filter(func(c): return board[c].owner == me and _is_unit(board[c]) and board[c].wounded and not _cursed_adjacent(c))
 			return _cell_req("Temple: heal one wounded friendly unit?", opts)
+		"mug_discard":
+			if picks.size() >= 1: return {}
+			return _opt_req("Mugging: pick a card to discard.", hands[me].map(func(id): return CardDB.get_card(id).name))
+		"guild_hall":
+			if picks.size() >= 1: return {}
+			var opts := ["Draw a card"]
+			for id in _playable_action_ids(me):
+				opts.append("Play " + CardDB.get_card(id).name)
+			return _opt_req("Guild Hall: draw a card, or play an action card for free.", opts)
 	return {}
 
 
@@ -728,6 +749,14 @@ func _building_hand_indexes(me: int) -> Array:
 
 ## Applies an effect whose choices are complete.
 func _resolve(e: Dictionary) -> void:
+	if e.kind.begins_with("act_"):
+		_resolve_action(e)
+		_finish_action_card(e)
+		return
+	_resolve_effect(e)
+
+
+func _resolve_effect(e: Dictionary) -> void:
 	var src: Vector2i = e.src
 	var picks: Array = e.picks
 	var me: int = e.player
@@ -873,6 +902,21 @@ func _resolve(e: Dictionary) -> void:
 			_kill(picks[0], {"cell": src, "owner": me, "card": "dark_altar", "id": -1})
 		"temple":
 			_heal(picks[0])
+		"mug_discard":
+			var id: String = hands[me][picks[0]]
+			hands[me].remove_at(picks[0])
+			_log("P%d discards %s." % [me + 1, CardDB.get_card(id).name])
+			_discard(me, id)
+		"guild_hall":
+			if picks[0] == 0:
+				_log("Guild Hall: P%d draws a card." % (me + 1))
+				_draw(me)
+			else:
+				var id: String = _playable_action_ids(me)[picks[0] - 1]
+				hands[me].erase(id)
+				_log("Guild Hall: P%d plays %s for free." % [me + 1, CardDB.get_card(id).name])
+				pending.push_front({"kind": "act_" + id, "player": me, "src": Vector2i(-1, -1), "card": id,
+					"picks": [], "data": {"card_id": id, "free": true}, "optional": false, "refund": true})
 		"explosion":
 			for n in _neighbors(src):
 				if board.has(n):
@@ -909,7 +953,9 @@ func _pump() -> void:
 				else:
 					_on_skipped(e)
 					if e.get("refund", false):
-						actions_left += 1
+						if not e.data.get("free", false):
+							actions_left += 1
+						_return_action_card(e)
 						_log("Nothing to choose; the action is returned.")
 				continue
 			return
@@ -918,6 +964,233 @@ func _pump() -> void:
 			_next_turn()
 			continue
 		return
+
+
+# ================================================================ action cards
+
+func _playable_action_ids(me: int) -> Array:
+	var out := []
+	for id in hands[me]:
+		if CardDB.get_card(id).type == "action" and not out.has(id) and action_playable(id, me):
+			out.append(id)
+	return out
+
+
+## Whether an action card has anything to do right now.
+func action_playable(id: String, me: int) -> bool:
+	var probe := {"kind": "act_" + id, "player": me, "src": Vector2i(-1, -1), "card": id, "picks": [], "data": {"card_id": id}}
+	var req := _action_request(probe)
+	if req.is_empty():
+		return id == "mugging" and unit_died_turn == turn_number
+	return not req.options.is_empty()
+
+
+func _units() -> Array:
+	return board.keys().filter(func(c): return _is_unit(board[c]))
+
+
+func _cells_in(picks: Array) -> Array:
+	return picks.filter(func(x): return x is Vector2i)
+
+
+func _action_request(e: Dictionary) -> Dictionary:
+	var picks: Array = e.picks
+	var me: int = e.player
+	var finished: bool = e.data.get("finished", false)
+	var cells := _cells_in(picks)
+	match e.kind:
+		"act_smite":
+			if picks.size() >= 1: return {}
+			return _cell_req("Smite: pick a unit (attack at 1).", _units())
+		"act_quake":
+			if finished or picks.size() >= 2: return {}
+			return _cell_req("Quake: pick up to 2 buildings to destroy, then Done.",
+				board.keys().filter(func(c): return card_of(board[c]).type == "building" and not picks.has(c)), not picks.is_empty())
+		"act_heal":
+			if finished or picks.size() >= 3: return {}
+			return _cell_req("Heal: pick up to 3 wounded units, then Done.",
+				_units().filter(func(c): return board[c].wounded and not picks.has(c) and not _cursed_adjacent(c)), not picks.is_empty())
+		"act_swap":
+			if finished or picks.size() >= 3: return {}
+			var opts := _units().filter(func(c): return not picks.has(c))
+			if picks.is_empty() and opts.size() < 2: return _cell_req("", [])
+			return _cell_req("Swap: pick 2 or 3 units. Each moves to the next one's square (the last goes to the first's).", opts, picks.size() >= 2)
+		"act_mugging":
+			if unit_died_turn != turn_number: return _cell_req("", [])
+			return {}
+		"act_slide":
+			if not finished and cells.size() < 3:
+				var opts := _units().filter(func(c): return not picks.has(c))
+				if not (opts.is_empty() and not cells.is_empty()):
+					return _cell_req("Slide: pick up to 3 units, then Done.", opts, not cells.is_empty())
+			if picks.size() > cells.size(): return {}
+			return _opt_req("Slide them which way?", ["Up", "Down", "Left", "Right"])
+		"act_transform":
+			if picks.size() == 0:
+				var opts := board.keys().filter(func(c):
+					var p: Dictionary = board[c]
+					if p.owner != me or p.get("token", false): return false
+					var t: String = card_of(p).type
+					for id in hands[me]:
+						if CardDB.get_card(id).type == t: return true
+					return false)
+				return _cell_req("Transform: pick your unit or building to return to hand.", opts)
+			if picks.size() >= 2: return {}
+			var t: String = card_of(board[picks[0]]).type
+			return _opt_req("Replace it with which card?", _hand_of_type(me, t).map(func(i): return CardDB.get_card(hands[me][i]).name))
+		"act_explode":
+			if picks.size() == 0:
+				return _cell_req("Explode: pick your unit to blow up.", _units().filter(func(c): return board[c].owner == me))
+			if picks.size() >= 2: return {}
+			return _opt_req("Hit which squares at 3?", ["Diagonally adjacent", "Straight adjacent"])
+		"act_arson":
+			if picks.size() >= 1: return {}
+			var spots := []
+			for d in building_deaths:
+				if d.turn == turn_number:
+					spots.append(d.cell)
+			if spots.is_empty(): return _cell_req("", [])
+			var best := 99
+			var opts := []
+			for c in _all_cells():
+				if board.has(c): continue
+				var dist := 99
+				for sp in spots:
+					dist = mini(dist, _dist(c, sp))
+				if dist < best:
+					best = dist
+					opts = [c]
+				elif dist == best:
+					opts.append(c)
+			return _cell_req("Arson: draw a card and pick where the fire starts.", opts)
+		"act_banish":
+			if finished or picks.size() >= 2: return {}
+			var opts := board.keys().filter(func(c):
+				if picks.has(c): return false
+				for n in _neighbors(c):
+					var q := piece_at(n)
+					if not q.is_empty() and q.owner == me and _is_unit(q): return true
+				return false)
+			return _cell_req("Banish: pick up to 2 pieces next to your units, then Done.", opts, not picks.is_empty())
+		"act_shield":
+			if finished or picks.size() >= 2: return {}
+			return _cell_req("Shield: pick up to 2 units, then Done.", _units().filter(func(c): return not picks.has(c) and board[c].get("shield_by", -1) < 0), not picks.is_empty())
+	return {}
+
+
+func _hand_of_type(me: int, t: String) -> Array:
+	var out := []
+	for i in hands[me].size():
+		if CardDB.get_card(hands[me][i]).type == t:
+			out.append(i)
+	return out
+
+
+func _resolve_action(e: Dictionary) -> void:
+	var picks: Array = e.picks
+	var me: int = e.player
+	var who := {"cell": Vector2i(-1, -1), "owner": me, "card": e.data.card_id, "id": -1}
+	match e.kind:
+		"act_smite":
+			_attack(1, picks[0], "Smite", who)
+		"act_quake":
+			for c in picks:
+				if board.has(c):
+					if _adjacent_has(c, "architect"):
+						_log("Quake: the Architect protects %s." % card_of(board[c]).name)
+					else:
+						_log("Quake destroys %s." % card_of(board[c]).name)
+						_kill(c, who)
+		"act_heal":
+			for c in picks:
+				_heal(c)
+		"act_swap":
+			var pieces := picks.map(func(c): return board[c])
+			for i in picks.size():
+				board[picks[(i + 1) % picks.size()]] = pieces[i]
+			_log("Swap: %d units trade places." % picks.size())
+		"act_mugging":
+			var opp := 1 - me
+			if not hands[opp].is_empty():
+				pending.push_front({"kind": "mug_discard", "player": opp, "src": Vector2i(-1, -1), "card": "mugging", "picks": [], "data": {}, "optional": false})
+			_log("Mugging: P%d draws two." % (me + 1))
+			_draw(me)
+			_draw(me)
+		"act_slide":
+			var cells := _cells_in(picks)
+			var d: Vector2i = [Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0)][picks[picks.size() - 1]]
+			cells.sort_custom(func(a, b): return (a.x * d.x + a.y * d.y) > (b.x * d.x + b.y * d.y))
+			for c in cells:
+				if not board.has(c): continue
+				var t: Vector2i = c
+				while in_bounds(t + d) and not board.has(t + d):
+					t += d
+				if t != c:
+					_move_piece(c, t, false)
+			_log("Slide!")
+		"act_transform":
+			var c: Vector2i = picks[0]
+			var old: Dictionary = board[c]
+			var t: String = card_of(old).type
+			var hi: int = _hand_of_type(me, t)[picks[1]]
+			var id: String = hands[me][hi]
+			hands[me].remove_at(hi)
+			board.erase(c)
+			hands[me].append(old.card)
+			_place(id, me, c)
+			_log("Transform: %s becomes %s." % [CardDB.get_card(old.card).name, CardDB.get_card(id).name])
+			_on_played(c)
+		"act_explode":
+			var c: Vector2i = picks[0]
+			var dirs: Array = [Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)] if picks[1] == 0 else ORTHO_DIRS
+			_log("Explode!")
+			_kill(c, who)
+			for n in _neighbors(c, dirs):
+				if board.has(n):
+					_attack(3, n, "Explosion", who)
+		"act_arson":
+			_draw(me)
+			_place("fire", me, picks[0], true)
+			_log("Arson: a fire starts on %s." % cell_name(picks[0]))
+		"act_banish":
+			for c in picks:
+				if board.has(c):
+					var p: Dictionary = board[c]
+					board.erase(c)
+					if not p.get("token", false):
+						hands[p.owner].append(p.card)
+					_log("Banish: %s returns to its owner's hand." % CardDB.get_card(p.card).name)
+		"act_shield":
+			for c in picks:
+				if board.has(c):
+					board[c].shield_by = me
+			_log("Shield: %d unit(s) ignore attacks until P%d's next turn." % [picks.size(), me + 1])
+
+
+func _finish_action_card(e: Dictionary) -> void:
+	var me: int = e.player
+	discards[me].append(e.data.card_id)
+	var obs := _count_owned(me, "observatory")
+	if obs > 0:
+		_archive_add(me, obs)
+	# Hermit: an action card targeting within 2 of your Hermit gains an action.
+	var targets := _cells_in(e.picks)
+	for c in board:
+		if board[c].card == "hermit" and board[c].owner == me:
+			for t in targets:
+				if _dist(c, t) <= 2:
+					actions_left += 1
+					_log("Hermit: arcane interest gains an action.")
+					break
+
+
+func _return_action_card(e: Dictionary) -> void:
+	if not e.kind.begins_with("act_"):
+		return
+	if e.data.get("from_archive", false):
+		archives[e.player].append(e.data.card_id)
+	else:
+		hands[e.player].append(e.data.card_id)
 
 
 # ================================================================ effect helpers
@@ -995,6 +1268,9 @@ func _attack(offense: int, target: Vector2i, source: String, killer: Dictionary)
 	var t: Dictionary = board[target]
 	var tc := card_of(t)
 	var what := "%s attacks %s on %s at %d" % [source, tc.name, cell_name(target), offense]
+	if t.get("shield_by", -1) >= 0:
+		_log(what + ": shielded.")
+		return "ignored"
 	if tc.type == "building":
 		if _adjacent_has(target, "architect"):
 			_log(what + ": protected by the Architect.")
@@ -1038,6 +1314,10 @@ func _after_death(piece: Dictionary, cell: Vector2i, killer: Dictionary) -> void
 	if not piece.get("token", false):
 		discards[piece.owner].append(piece.card)
 	if card.type == "unit":
+		unit_died_turn = turn_number
+	else:
+		building_deaths.append({"turn": turn_number, "cell": cell})
+	if card.type == "unit":
 		for n in _neighbors(cell):
 			var q := piece_at(n)
 			if not q.is_empty() and q.card == "dark_altar":
@@ -1048,9 +1328,9 @@ func _after_death(piece: Dictionary, cell: Vector2i, killer: Dictionary) -> void
 			_archive_add(piece.owner, graves)
 		var kc: String = killer.get("card", "")
 		if killer.get("owner", -1) >= 0 and killer.owner != piece.owner and kc != "" and CardDB.get_card(kc).type == "unit":
-			for i in _count_owned(killer.owner, "guild_hall"):
-				_log("Guild Hall: P%d draws a card." % (killer.owner + 1))
-				_draw(killer.owner)
+			for c in board:
+				if board[c].card == "guild_hall" and board[c].owner == killer.owner:
+					pending.append({"kind": "guild_hall", "player": killer.owner, "src": c, "card": "guild_hall", "picks": [], "data": {}, "optional": false})
 		if piece.card == "hero":
 			pending.append({"kind": "save_the_day", "player": piece.owner, "src": cell, "card": "hero",
 				"picks": [], "data": {}, "optional": true})
@@ -1214,8 +1494,10 @@ func _start_turn() -> void:
 	for c in board:
 		if board[c].owner == current:
 			board[c].erase("def_override")
+		if board[c].get("shield_by", -1) == current:
+			board[c].erase("shield_by")
 	_log("--- Turn %d: Player %d ---" % [turn_number, current + 1])
-	if not _draw(current):
+	if turn_number > 1 and not _draw(current):
 		return
 	for c in board:
 		if board[c].owner == current and board[c].card == "dark_altar":

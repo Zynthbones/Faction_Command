@@ -71,10 +71,27 @@ func _draw_piece(c: Vector2i, piece: Dictionary, font: Font, cs: float) -> void:
 	var card := CardDB.get_card(piece.card)
 	var r := cell_rect(c).grow(-cs * 0.1)
 	var col: Color = P_COLORS[piece.owner]
+	var token: bool = piece.get("token", false)
+	var edge := Color(1, 1, 1, 0.9)
 	if card.type == "building":
 		draw_rect(r, col)
+		if token:
+			for i in 4:
+				var a := r.position + [Vector2.ZERO, Vector2(r.size.x, 0), r.size, Vector2(0, r.size.y)][i]
+				var b := r.position + [Vector2(r.size.x, 0), r.size, Vector2(0, r.size.y), Vector2.ZERO][i]
+				draw_dashed_line(a, b, edge, 3.0, 10.0)
+		else:
+			draw_rect(r, edge, false, 3.0)
 	else:
-		draw_circle(r.get_center(), r.size.x / 2.0, col)
+		var rad := r.size.x / 2.0
+		draw_circle(r.get_center(), rad, col)
+		if token:
+			var n := 16
+			for i in n:
+				var a0 := TAU * i / n
+				draw_arc(r.get_center(), rad - 2, a0, a0 + TAU / n * 0.55, 6, edge, 3.0)
+		else:
+			draw_arc(r.get_center(), rad - 2, 0, TAU, 48, edge, 3.0)
 	if piece.wounded:
 		draw_line(r.position, r.end, Color.BLACK, 6.0)
 	var name_size := int(cs * 0.16)

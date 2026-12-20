@@ -122,8 +122,8 @@ static func _build() -> void:
 		[["ability", "go_my_creatures", "Go, My Creatures"]])
 	_unit("hero", "Hero", 2, 2,
 		"Passive - Save the Day: when played or killed, this unit uses Sweeping Attack for free.\nAbility - Sweeping Attack: make up to 3 attacks at 1 offense against any targets within 1 space. This does not move this unit.",
-		[], [["ability", "sweeping_attack", "Sweeping Attack"], ["passive", "save_the_day", "Save the Day"]],
-		"No movement drawing in the doc. Left out of decks until one is given.")
+		_pat([_p("m","j",[[2,0],[-2,0],[0,2],[0,-2],[2,2],[2,-2],[-2,2],[-2,-2]]), _p("a","s",[[0,1],[1,0],[-1,0]])]),
+		[["ability", "sweeping_attack", "Sweeping Attack"], ["passive", "save_the_day", "Save the Day"]])
 	_unit("machine", "Machine", 3, 1,
 		"Ability - Charge Gun: pick a cardinal direction. At the end of your opponent's next turn, the first unit or building in that direction takes an attack at 4 offense.",
 		_pat([_p("b","s",KING)]),

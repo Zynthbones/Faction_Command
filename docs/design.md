@@ -70,7 +70,7 @@ Card wording: "Ability" = costs one action to use, one card at a time. "Active" 
 General
 - Buildings have no defense: any attack destroys one unless an effect protects it. Buildings are never wounded.
 - Abilities hit every piece in their area, friendly ones included, unless the card says "enemy" or "hostile".
-- Created pieces (bugs, Siege Engineer's canon or ballista, new fires, Warband warriors) are tokens: they never go to the discard pile and do not count as "unit cards" for winning.
+- Created pieces (bugs, Siege Engineer's canon or ballista, new fires, Warband warriors) are tokens: they never go to the discard pile, do not count for winning, and do not count as being on a resource space. On the board they have a dotted border; cards have a solid one.
 - An ability whose choices all disappear gives its action back. Cancel also gives it back before anything is picked.
 - When an effect asks the other player (Corrupted rebirth), the prompt says which player decides. In pass-and-play that shows the card names in their hand to the person holding the device.
 
@@ -84,7 +84,7 @@ Units
 - Gambler: drawing from an empty deck loses, like any draw.
 - Mariner Making Waves: after any move it makes itself, you pick units next to the squares it moved through and each is pushed one square straight away (diagonally only if not next to the path in a straight line).
 - Saint: heals only wounded friendly units within 2 squares.
-- Hero: Save the Day and Sweeping Attack target enemy pieces only, up to 3 different ones. Still has no movement drawing, so it is not in decks yet.
+- Hero: Save the Day and Sweeping Attack target enemy pieces only, up to 3 different ones. Moves exactly 2 squares in any direction (jumping); attacks in a line straight ahead, left and right.
 - Machine Charge Gun: fires from wherever the Machine is when the shot goes off; if the Machine is gone, it fizzles.
 - Aviator Bombing Run: lands on the last empty square before the board edge in the chosen direction.
 - Hornet Feed the Swarm: the bug takes the killed target's square, so the Hornet stays where it was.
@@ -104,17 +104,16 @@ Buildings
 - Stronghold: +1 defense to adjacent friendly units; ignores attacks of offense 1 or 2.
 - Ammo Stockpile: +1 offense to friendly attacks made from within 1 square; its explosion is an attack at 3 on every adjacent piece.
 
-## Assumptions made (please confirm or correct)
+## Assumptions (confirmed 2026-12-19)
 1. Legend: blue = move, red = attack, both = both; O/X squares are jumps; arrows are slides blocked by pieces.
 2. "Adjacent" includes diagonals when playing a card next to a resource space.
 3. "As close as possible" after a non-kill: the nearest empty square to the target, preferring the one nearest where the attacker started. Any square counts, even ones it could not normally reach.
 4. There is an End turn button to give up leftover actions.
 5. Setup allows 1 to 3 cards (the doc says "may play any 3"). Action cards cannot be placed in setup.
-6. The first player also draws on turn 1.
+6. Turn 1 (the first player's first turn) has no draw.
 7. Buildings have no defense in the doc, so how they are destroyed is open.
 
 ## Open questions
 - Some buildings say "Action -" (Canon, Ballista, Nest). Read as "Ability -" unless told otherwise.
-- The Hero has no movement drawing.
 - Do buildings have defense or hit points?
 - Balance pass after the basics are playable.
