@@ -41,5 +41,10 @@ func _init() -> void:
 			flips += 1
 			last = on
 	print("\n".join(log))
-	print("Hand hover: %s (%d changes)" % ["all passed" if flips <= 6 else "FAILED, cards flicker", flips])
+	var verdict := "all passed"
+	if flips == 0:
+		verdict = "FAILED, no card popped out (run it under xvfb, not --headless)"
+	elif flips > 6:
+		verdict = "FAILED, cards flicker"
+	print("Hand hover: %s (%d changes)" % [verdict, flips])
 	quit()
