@@ -2,7 +2,7 @@ extends Control
 ## Pass-and-play screen. Presentation and input only: every rule lives in GameState.
 
 var game := GameState.new()
-var board: BoardView
+var board: Board3D
 var detail: CardDetail
 var status_label: Label
 var log_label: RichTextLabel
@@ -32,8 +32,12 @@ var overlay_button: Button
 var selected_hand := -1          # index into hand
 var selected_archive := -1       # index into archive
 var selected_cell := Vector2i(-1, -1)
+var armed_cell := Vector2i(-1, -1)    # target tapped once; a second tap or right click confirms
 var bombard_mode := false
 var _shown_player := -1
+var cursor: CursorOverlay
+var coin: CoinFlip
+var intro := false               # coin flip playing; nothing acts yet
 
 # AI
 var ai: Array = [false, false]
@@ -47,9 +51,7 @@ var speed_i := 1
 
 
 func _ready() -> void:
-	var t := Theme.new()
-	t.default_font_size = 26
-	theme = t
+	theme = UiTheme.make()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	ai = Session.ai.duplicate()
 	ai_timer = Timer.new()
@@ -63,7 +65,10 @@ func _ready() -> void:
 func _new_game() -> void:
 	var d1: Array = Session.decks[0] if not Session.decks[0].is_empty() else GameState.random_deck(randi())
 	var d2: Array = Session.decks[1] if not Session.decks[1].is_empty() else GameState.random_deck(randi())
-	game.new_game(d1, d2)
+	var first := randi() % 2
+	game.new_game(d1, d2, 0, first)
+	intro = true
+	coin.play(first)
 	_clear_selection()
 	_shown_player = -1
 	paused = false
@@ -75,7 +80,7 @@ func _new_game() -> void:
 
 func _build_ui() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color("23262e")
+	bg.color = UiTheme.BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
@@ -103,17 +108,13 @@ func _build_ui() -> void:
 	left.add_child(status_label)
 
 	prompt_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("3a2f55")
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(12)
-	prompt_panel.add_theme_stylebox_override("panel", sb)
+	prompt_panel.add_theme_stylebox_override("panel", HexStyleBox.new(Color(0.06, 0.06, 0.07), Color.WHITE, 3.0, 16.0, 16.0))
 	left.add_child(prompt_panel)
 	var pv := VBoxContainer.new()
 	prompt_panel.add_child(pv)
 	prompt_title = Label.new()
 	prompt_title.add_theme_font_size_override("font_size", 26)
-	prompt_title.add_theme_color_override("font_color", Color("ffd400"))
+	prompt_title.add_theme_color_override("font_color", Color.WHITE)
 	prompt_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pv.add_child(prompt_title)
 	prompt_label = Label.new()
@@ -135,11 +136,12 @@ func _build_ui() -> void:
 	left.add_child(detail)
 
 	# Center: the board.
-	board = BoardView.new()
+	board = Board3D.new()
 	board.game = game
 	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	board.cell_tapped.connect(_on_cell_tapped)
+	board.cell_tapped.connect(_on_cell_tapped.bind(false))
+	board.cell_confirmed.connect(_on_cell_tapped.bind(true))
 	top.add_child(board)
 
 	# Right: buttons and log.
@@ -192,7 +194,7 @@ func _build_ui() -> void:
 
 	# Pass-the-device and game-over overlay.
 	overlay = ColorRect.new()
-	overlay.color = Color(0.08, 0.09, 0.11, 0.97)
+	overlay.color = Color(0.08, 0.08, 0.08, 0.97)
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 	var ov := VBoxContainer.new()
@@ -209,6 +211,13 @@ func _build_ui() -> void:
 	overlay_button.custom_minimum_size = Vector2(420, 100)
 	overlay_button.pressed.connect(_on_overlay_pressed)
 	ov.add_child(overlay_button)
+
+	coin = CoinFlip.new()
+	add_child(coin)
+	coin.finished.connect(func(): intro = false; _refresh())
+	if not OS.has_feature("mobile"):
+		cursor = CursorOverlay.new()
+		add_child(cursor)
 
 
 func _button(parent: Control, text: String, cb: Callable) -> Button:
@@ -228,10 +237,36 @@ func _after_action() -> void:
 	_refresh()
 
 
-func _on_cell_tapped(c: Vector2i) -> void:
+## Is tapping this cell going to do something (rather than just select or inspect)?
+func _is_target(c: Vector2i) -> bool:
+	var req := game.current_request()
+	if not req.is_empty():
+		return req.kind == "cell" and req.options.has(c)
+	if game.phase == GameState.Phase.SETUP:
+		return selected_hand >= 0 and game.setup_cells(game.current).has(c)
+	if game.phase != GameState.Phase.PLAY:
+		return false
+	if GameState.in_bounds(selected_cell):
+		if game.legal_attacks(selected_cell, bombard_mode).has(c):
+			return true
+		if not bombard_mode and game.legal_moves(selected_cell).has(c):
+			return true
+	return (selected_hand >= 0 or selected_archive >= 0) and game.playable_cells(game.current).has(c)
+
+
+## Left click / tap arms a target; a second tap on it, or a right click, confirms.
+func _on_cell_tapped(c: Vector2i, confirm: bool) -> void:
 	if _ai_turn():
 		_show_piece(c)
 		return
+	if _is_target(c) and not confirm and armed_cell != c:
+		armed_cell = c
+		_show_piece(c)
+		_refresh()
+		return
+	if not _is_target(c) and confirm:
+		return
+	armed_cell = Vector2i(-1, -1)
 	var req := game.current_request()
 	if not req.is_empty():
 		if req.kind == "cell" and req.options.has(c):
@@ -329,6 +364,7 @@ func _clear_selection() -> void:
 	selected_hand = -1
 	selected_archive = -1
 	selected_cell = Vector2i(-1, -1)
+	armed_cell = Vector2i(-1, -1)
 	bombard_mode = false
 
 
@@ -367,9 +403,9 @@ func _refresh() -> void:
 		var acting: int = req.player if not req.is_empty() else game.current
 		status_label.text = "AI (Player %d) is %s.   Actions: %d" % [acting + 1, "paused" if paused else "thinking", game.actions_left]
 	elif setup:
-		status_label.text = "Player %d: place starting cards (%d of %d). Tap a card, then a green square in your first two rows." % [cur + 1, game.setup_placed[cur], GameState.SETUP_PIECES]
+		status_label.text = "Player %d: place starting cards (%d of %d). Tap a card, then a grey hexagon in your first two rows (tap again to confirm)." % [cur + 1, game.setup_placed[cur], GameState.SETUP_PIECES]
 	elif playing:
-		status_label.text = "Player %d (%s)   Actions: %d\nDeck %d   Discard %d   Archive %d" % [cur + 1, "blue" if cur == 0 else "red", game.actions_left, game.decks[cur].size(), game.discards[cur].size(), game.archives[cur].size()]
+		status_label.text = "Player %d (%s)   Actions: %d\nDeck %d   Discard %d   Archive %d" % [cur + 1, "white" if cur == 0 else "black", game.actions_left, game.decks[cur].size(), game.discards[cur].size(), game.archives[cur].size()]
 
 	# Choice prompt
 	prompt_panel.visible = choosing and not ai_turn
@@ -437,6 +473,9 @@ func _refresh() -> void:
 
 	# Board highlights
 	board.selected = selected_cell
+	board.armed = armed_cell
+	board.viewer = 0 if (ai[0] and ai[1]) else cur
+	board.acting = _acting_player()
 	board.moves = []
 	board.attacks = []
 	board.places = []
@@ -461,7 +500,11 @@ func _refresh() -> void:
 				board.places = game.setup_cells(cur)
 			elif playing and (selected_hand >= 0 or game.has_library(cur)) and game.under_limit(cur, sel_card.type):
 				board.places = game.playable_cells(cur)
-	board.queue_redraw()
+	board._place_camera()
+	board.refresh()
+	if cursor:
+		cursor.team = board.viewer
+		cursor.selected = GameState.in_bounds(selected_cell) or GameState.in_bounds(armed_cell) or selected_hand >= 0 or selected_archive >= 0
 
 	log_label.text = "\n".join(game.log_lines.slice(maxi(0, game.log_lines.size() - 60)))
 	_schedule_ai()
@@ -486,7 +529,7 @@ func _ai_turn() -> bool:
 
 
 func _schedule_ai() -> void:
-	if _ai_turn() and not paused and ai_timer.is_stopped():
+	if _ai_turn() and not paused and not intro and ai_timer.is_stopped():
 		ai_timer.start(SPEEDS[speed_i][0])
 
 
@@ -521,6 +564,6 @@ func _hand_button(id: String, i: int, archive: bool, pressed: bool) -> void:
 	var stats: String = "Off %d / Def %d" % [card.off, card.def] if card.type == "unit" else card.type.capitalize()
 	b.text = "%s\n%s" % [card.name, stats]
 	if archive:
-		b.modulate = Color(0.85, 0.9, 1.0)
+		b.modulate = Color(0.8, 0.8, 0.8)
 	b.pressed.connect(_on_hand_pressed.bind(i, archive))
 	hand_box.add_child(b)

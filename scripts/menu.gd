@@ -28,11 +28,9 @@ var _decks: Array = []
 
 
 func _ready() -> void:
-	var t := Theme.new()
-	t.default_font_size = 26
-	theme = t
+	theme = UiTheme.make()
 	var bg := ColorRect.new()
-	bg.color = Color("23262e")
+	bg.color = UiTheme.BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	pages.home = _build_home()
@@ -108,7 +106,7 @@ func _build_play() -> Control:
 		row.add_theme_constant_override("separation", 20)
 		v.add_child(row)
 		var l := Label.new()
-		l.text = "Player %d (%s)" % [p + 1, "blue" if p == 0 else "red"]
+		l.text = "Player %d (%s)" % [p + 1, "white" if p == 0 else "black"]
 		l.custom_minimum_size = Vector2(280, 0)
 		row.add_child(l)
 		var who := OptionButton.new()
@@ -118,12 +116,21 @@ func _build_play() -> Control:
 		who.select(1 if Session.ai[p] else 0)
 		row.add_child(who)
 		who_pickers.append(who)
+		var acc := OptionButton.new()
+		acc.custom_minimum_size = Vector2(220, 80)
+		for i in Session.ACCENTS.size():
+			var img := Image.create(28, 28, false, Image.FORMAT_RGBA8)
+			img.fill(Session.ACCENTS[i][1])
+			acc.add_icon_item(ImageTexture.create_from_image(img), Session.ACCENTS[i][0])
+		acc.select(Session.accents[p])
+		acc.item_selected.connect(func(i): Session.accents[p] = i)
+		row.add_child(acc)
 		var ob := OptionButton.new()
 		ob.custom_minimum_size = Vector2(520, 80)
 		row.add_child(ob)
 		deck_pickers.append(ob)
 	play_error = Label.new()
-	play_error.add_theme_color_override("font_color", Color("ff7a6e"))
+	play_error.add_theme_color_override("font_color", Color("ff2b4e"))
 	play_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	play_error.custom_minimum_size = Vector2(800, 0)
 	v.add_child(play_error)
@@ -352,7 +359,7 @@ func _refresh_deck() -> void:
 		deck_items.set_item_metadata(deck_items.item_count - 1, id)
 	edit_count.text = "%d / %d cards" % [edit_cards.size(), DeckRules.DECK_SIZE]
 	var err := DeckRules.validate(edit_cards)
-	edit_count.add_theme_color_override("font_color", Color("7bd88f") if err == "" else Color("ffd27a"))
+	edit_count.add_theme_color_override("font_color", Color("a6ff00") if err == "" else Color("ff7a00"))
 
 
 func _select_card(id: String) -> void:

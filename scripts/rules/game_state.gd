@@ -29,6 +29,7 @@ var discards_this_turn: int = 0
 var discard_bonus: int = 0          # unspent actions gained by discarding (these cannot draw)
 var winner: int = -1
 var turn_number: int = 0
+var first_player: int = 0           # who sets up and plays first (coin flip)
 var setup_placed: Array[int] = [0, 0]
 
 var decks: Array = [[], []]         # card ids; draw from the back (top)
@@ -49,7 +50,8 @@ var _rng := RandomNumberGenerator.new()
 
 # ================================================================ setup
 
-func new_game(deck_p1: Array, deck_p2: Array, rng_seed: int = 0) -> void:
+func new_game(deck_p1: Array, deck_p2: Array, rng_seed: int = 0, first: int = 0) -> void:
+	first_player = first
 	_rng.seed = rng_seed if rng_seed != 0 else randi()
 	decks = [deck_p1.duplicate(), deck_p2.duplicate()]
 	for d in decks:
@@ -67,11 +69,11 @@ func new_game(deck_p1: Array, deck_p2: Array, rng_seed: int = 0) -> void:
 	turn_number = 0
 	setup_placed = [0, 0]
 	phase = Phase.SETUP
-	current = 0
+	current = first_player
 	for p in 2:
 		for i in STARTING_HAND:
 			hands[p].append(decks[p].pop_back())
-	_log("Game start. Player 1 places up to %d starting cards." % SETUP_PIECES)
+	_log("Game start. Player %d places up to %d starting cards." % [first_player + 1, SETUP_PIECES])
 
 
 static func random_deck(rng_seed: int, size: int = 30, max_copies: int = 3) -> Array:
@@ -121,12 +123,12 @@ func setup_place(hand_index: int, cell: Vector2i) -> bool:
 func setup_done() -> bool:
 	if phase != Phase.SETUP or not pending.is_empty() or setup_placed[current] == 0:
 		return false
-	if current == 0:
-		current = 1
-		_log("Player 2 places up to %d starting cards." % SETUP_PIECES)
+	if current == first_player:
+		current = 1 - first_player
+		_log("Player %d places up to %d starting cards." % [current + 1, SETUP_PIECES])
 	else:
 		phase = Phase.PLAY
-		current = 0
+		current = first_player
 		_start_turn()
 		_pump()
 	return true
@@ -142,6 +144,7 @@ func clone() -> GameState:
 	g.discard_bonus = discard_bonus
 	g.winner = winner
 	g.turn_number = turn_number
+	g.first_player = first_player
 	g.setup_placed = setup_placed.duplicate()
 	g.decks = decks.duplicate(true)
 	g.hands = hands.duplicate(true)

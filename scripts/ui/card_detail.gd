@@ -24,9 +24,10 @@ func show_card(card: Dictionary, wounded := false, owner := -1) -> void:
 		s += "Offense %d   Defense %d\n" % [card.off, card.def]
 	s += "\n" + card.text
 	if card.notes != "":
-		s += "\n\n[color=#e0a800]Note: %s[/color]" % card.notes
+		s += "\n\n[color=#fff200]Note: %s[/color]" % card.notes
 	label.text = s
 	pattern_view.pattern = card.pattern
+	pattern_view.accent = Session.accent(maxi(owner, 0))
 	pattern_view.visible = card.type == "unit"
 	pattern_view.queue_redraw()
 

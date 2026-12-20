@@ -57,3 +57,15 @@ Buildings (lower and squarer): Bricks and Roads (stacked bricks), Library (stand
 ## Order of work
 1. Fold animation and pieces sliding when they move.
 2. Then action and ability animations, then sound.
+
+## Built so far (first pass, 2026-12-20)
+- 3D board (scripts/ui/board_3d.gd), raised resource tiles, camera flips to the acting human's side (fixed on white's side for AI vs AI).
+- All 41 piece shapes (scripts/ui/piece_models.gd), base sides = DEF, halftone dot shapes = OFF (shaders/halftone.gdshader), black/white border with dotted border for created pieces (shaders/outline.gdshader).
+- Wounded pieces tip over; moves slide; new pieces use a first version of the fold animation.
+- Highlights: hexagon moves, triangle attacks, star for both, grey hexagons for placing. Hover projects the pattern with slide lines. Selected piece shows sword/shield numbers.
+- Tap or left click arms a target, a second tap or right click confirms.
+- Accent picker on the players screen; hexagonal coin flip picks who goes first.
+- Cut-corner UI boxes and the Outfit font (fonts/, SIL Open Font License).
+- Desktop cursor with the rotating bars.
+
+Not yet: card faces showing the model, death and attack animations, sound. Buildings and off-0 units have no dots (offense 0), so they render flat.

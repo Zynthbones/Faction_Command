@@ -1,38 +1,44 @@
 class_name PatternView
 extends Control
-## Small 5x5 diagram of a unit's movement pattern, like the hand drawings:
-## blue = move, red = attack, both = purple. Squares are jumps, arrows are slides.
-
-const MOVE := Color("2f6fd6")
-const ATTACK := Color("d0453a")
-const BOTH := Color("8a3fc2")
+## Small 5x5 diagram of a unit's pattern, using the board icons:
+## hexagon = move, triangle = attack, six-point star = both. Slides are lines ending in the icon.
 
 var pattern: Array = []
+var accent := Color("00f0ff")
+
+
+static func shape(kind: String, center: Vector2, r: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	if kind == "b":
+		for i in 12:
+			var a := PI * i / 6.0 - PI / 2
+			pts.append(center + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.55))
+	else:
+		var n := 6 if kind == "m" else 3
+		for i in n:
+			var a := TAU * i / n - PI / 2
+			pts.append(center + Vector2(cos(a), sin(a)) * r)
+	return pts
+
 
 func _draw() -> void:
 	var cs := minf(size.x, size.y) / 5.0
 	var o := (size - Vector2(cs * 5, cs * 5)) / 2.0
 	for y in 5:
 		for x in 5:
-			draw_rect(Rect2(o + Vector2(x * cs, y * cs), Vector2(cs, cs)), Color("e9dfc9") if (x + y) % 2 == 0 else Color("b69e7a"))
+			draw_rect(Rect2(o + Vector2(x * cs, y * cs), Vector2(cs, cs)), Color(0.93, 0.92, 0.9) if (x + y) % 2 == 0 else Color(0.78, 0.78, 0.78))
 	var center := o + Vector2(2.5 * cs, 2.5 * cs)
-	draw_circle(center, cs * 0.3, Color("ffd400"))
+	var sq := PackedVector2Array([center + Vector2(-1, -1) * cs * 0.2, center + Vector2(1, -1) * cs * 0.2,
+		center + Vector2(1, 1) * cs * 0.2, center + Vector2(-1, 1) * cs * 0.2])
+	draw_colored_polygon(sq, Color.BLACK)
 	for e in pattern:
-		var col: Color = MOVE if e[0] == "m" else (ATTACK if e[0] == "a" else BOTH)
 		var d := Vector2(e[2], -e[3])
-		if e[1] == "j":
-			var p := center + d * cs
-			if e[0] == "a":
-				draw_line(p - Vector2(cs, cs) * 0.25, p + Vector2(cs, cs) * 0.25, col, 4.0)
-				draw_line(p + Vector2(-cs, cs) * 0.25, p + Vector2(cs, -cs) * 0.25, col, 4.0)
-			else:
-				draw_arc(p, cs * 0.28, 0, TAU, 24, col, 4.0)
-				if e[0] == "b":
-					draw_line(p - Vector2(cs, cs) * 0.2, p + Vector2(cs, cs) * 0.2, ATTACK, 3.0)
-		else:
-			var a := center + d * cs * 0.6
-			var b := center + d * cs * 2.2
-			draw_line(a, b, col, 4.0)
-			var dir := (b - a).normalized()
-			draw_line(b, b - dir.rotated(0.5) * cs * 0.3, col, 4.0)
-			draw_line(b, b - dir.rotated(-0.5) * cs * 0.3, col, 4.0)
+		var p := center + d * cs
+		if e[1] == "s":
+			p = center + d * cs * 2.0
+			draw_line(center + d * cs * 0.45, p, Color.BLACK, 3.0)
+		var pts := shape(e[0], p, cs * 0.3)
+		draw_colored_polygon(pts, Color(accent, 0.55))
+		var loop := pts.duplicate()
+		loop.append(pts[0])
+		draw_polyline(loop, Color.BLACK, 2.5)
