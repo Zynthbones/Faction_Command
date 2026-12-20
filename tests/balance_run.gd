@@ -1,7 +1,7 @@
 extends SceneTree
 ## Card balance data: AI vs AI games between random legal decks.
 ## Writes one JSON line per game, with each side's deck and what each card did.
-## godot --headless --path . -s res://tests/balance_run.gd -- <games> <seed> <out.jsonl>
+## godot --headless --path . -s res://tests/balance_run.gd -- <games> <seed> <out.jsonl> [variant]
 ## Analyse with: python3 tests/balance_report.py out*.jsonl
 
 const MAX_STEPS := 6000
@@ -12,6 +12,7 @@ func _init() -> void:
 	var games := int(args[0]) if args.size() > 0 else 20
 	var seed_base := int(args[1]) if args.size() > 1 else 1
 	var out_path: String = args[2] if args.size() > 2 else "/tmp/balance.jsonl"
+	GameState.variant = args[3] if args.size() > 3 else ""
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_base

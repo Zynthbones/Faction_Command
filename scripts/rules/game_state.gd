@@ -56,6 +56,9 @@ var revision := 0                   # online: counts synced changes, so an old s
 
 var _next_piece_id := 1
 var _rng := RandomNumberGenerator.new()
+## Test-only balance experiments (tests/balance_run.gd): "", "range3", "blocked", "reload", "soft".
+static var variant := ""
+const RANGED_ABILITIES := ["loose", "fire_canon", "hellish_scream", "charge_gun", "dark_magic"]
 var _pump_work := 0                 # counts rule steps, so resume() can tell if anything happened
 
 
@@ -375,6 +378,10 @@ func legal_attacks(from: Vector2i, bombard_empty := false) -> Array:
 	return _targets(from, bombard_empty)[1]
 
 
+func _reloading(piece: Dictionary) -> bool:
+	return piece.get("fired", -99) >= turn_number - 2
+
+
 func _targets(from: Vector2i, bombard_empty: bool) -> Array:
 	var moves := []
 	var attacks := []
@@ -393,8 +400,14 @@ func _targets(from: Vector2i, bombard_empty: bool) -> Array:
 		var dir := Vector2i(e[2], e[3] * flip)
 		var can_move: bool = use != "a"
 		var can_attack: bool = use != "m" and card.off > 0
+		if bombard and variant == "reload" and _reloading(piece):
+			can_attack = false
 		var c := from + dir
+		var steps := 0
 		while in_bounds(c):
+			steps += 1
+			if bombard and variant == "range3" and steps > 3:
+				break
 			var other := piece_at(c)
 			if other.is_empty():
 				if bombard_empty:
@@ -452,6 +465,8 @@ func abilities_at(c: Vector2i) -> Array:
 		return []
 	var out := []
 	for e in CardDB.effects_of(p.card, "ability"):
+		if variant == "reload" and RANGED_ABILITIES.has(e[1]) and _reloading(p):
+			continue
 		var probe := {"kind": e[1], "player": current, "src": c, "picks": [], "data": {}}
 		var req := _request(probe)
 		if not req.is_empty() and not req.options.is_empty():
@@ -499,12 +514,14 @@ func _perform_attack(from: Vector2i, target: Vector2i) -> void:
 	var off: int = card.off + _ammo_bonus(from, attacker.owner)
 	var killer := {"cell": from, "owner": attacker.owner, "card": attacker.card, "id": attacker.id}
 	if bombard:
+		attacker.fired = turn_number
 		_log("Bombardier shells %s." % cell_name(target))
 		if board.has(target):
 			_attack(off, target, card.name, killer)
+		var splash := (1 + _ammo_bonus(from, attacker.owner)) if variant == "soft" else off
 		for n in _neighbors(target, ORTHO_DIRS):
 			if n != from and _is_unit(piece_at(n)):
-				_attack(off, n, card.name, killer)
+				_attack(splash, n, card.name, killer)
 		return
 	var result := _attack(off, target, card.name, killer)
 	if not board.has(from) or board[from].id != attacker.id:
@@ -796,12 +813,14 @@ func _request(e: Dictionary) -> Dictionary:
 			return _cell_req("Pick the target (first piece in a straight line).", _first_in_lines(src, -1))
 		"loose":
 			if picks.size() >= 1: return {}
+			if variant == "blocked":
+				return _cell_req("Pick the target (first enemy in a straight line).", _first_in_lines(src, -1).filter(func(c): return board[c].owner != me))
 			return _cell_req("Pick the target (first enemy in a straight line).", _first_in_lines(src, 1 - me))
 		"dark_magic", "fire_canon":
 			if picks.size() >= 1: return {}
 			var opts := []
 			var c: Vector2i = src + forward(me)
-			while in_bounds(c):
+			while in_bounds(c) and (variant != "range3" or _dist(src, c) <= 3):
 				opts.append(c)
 				c += forward(me)
 			return _cell_req("Pick a square in front. It and the squares beside it are attacked.", opts)
@@ -838,6 +857,8 @@ func _request(e: Dictionary) -> Dictionary:
 			return _cell_req("Pick where the bombing run ends.", opts)
 		"more_dakka":
 			var spots := _all_cells().filter(func(c): return not board.has(c) and _dist(c, src) <= 2)
+			if variant == "soft" and board.values().any(func(q): return q.owner == me and q.get("token", false) and q.card in ["canon", "ballista"]):
+				spots = []
 			if picks.size() == 0:
 				return _opt_req("Build which?", ["Canon", "Ballista"] if not spots.is_empty() else [])
 			if picks.size() >= 2: return {}
@@ -961,6 +982,8 @@ func _resolve_effect(e: Dictionary) -> void:
 	var src_piece := piece_at(src)
 	var name: String = CardDB.get_card(e.card).name if e.get("card", "") != "" else "Effect"
 	var who := {"cell": src, "owner": me, "card": e.get("card", ""), "id": src_piece.get("id", -1)}
+	if RANGED_ABILITIES.has(e.kind) and not src_piece.is_empty():
+		src_piece.fired = turn_number
 	match e.kind:
 		"sky_charge", "cursed_step":
 			_log("%s jumps to %s." % [name, cell_name(picks[0])])
@@ -1448,7 +1471,7 @@ func _first_in_lines(src: Vector2i, owner: int) -> Array:
 	var out := []
 	for d in ALL_DIRS:
 		var c: Vector2i = src + d
-		while in_bounds(c):
+		while in_bounds(c) and (variant != "range3" or _dist(src, c) <= 3):
 			if board.has(c) and (owner < 0 or board[c].owner == owner):
 				out.append(c)
 				break
@@ -1793,6 +1816,8 @@ func _next_turn() -> void:
 				var t: Vector2i = c + s.dir
 				while in_bounds(t) and not board.has(t):
 					t += s.dir
+				if variant == "range3" and _dist(c, t) > 3:
+					t = Vector2i(-1, -1)
 				_log("The Machine's charged shot fires.")
 				if in_bounds(t):
 					_attack(4 + _ammo_bonus(c, s.owner), t, "Machine", {"cell": c, "owner": s.owner, "card": "machine", "id": s.piece_id})
