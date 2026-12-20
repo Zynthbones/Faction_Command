@@ -2,11 +2,12 @@
 
 Agreed 2026-12-20. Change this doc first, then the code.
 
-## The four rules
+## The five rules
 1. **No colours except the neon accents.** Everything else is soft white, stark black and greys.
 2. **No curves.** Only straight lines and corners. UI boxes are squares, or rectangles with the corners cut off (long hexagons). No plain rectangles, no circles.
 3. **No solid shadows or shading.** Shade only with small dots (halftone, like comic books).
 4. **2D icons have no internal detail**, except a hole, shown only by its edge. White lines have a semi-transparent black inside; black lines have a semi-transparent white inside.
+5. **Most things get a distinct outline.** Icons, markers, badges and pieces carry a clear edge in a contrasting colour (black on white, white on black) so they read against anything behind them.
 
 ## Players and colours
 - One player is white, the other black.
@@ -27,7 +28,7 @@ Agreed 2026-12-20. Change this doc first, then the code.
 - **The dots of its shading show offense**: 0 tiny points, 1 plain dots, 2 short lines, 3 triangles, 4 four-point stars, 5 five-point stars, and so on.
 - Greyish models get a pure black or white border (the owner's colour). Created pieces (bugs, extra warriors, canons, fire) have that border dotted.
 - Wounded pieces stay upright and crack like chipped glass: a fine spiderweb of thin straight lines (spokes from an impact point joined by broken rings). Through the cracks a grid of large cubes, alternating the accent and the opposite team colour, drifts slowly past, so the cracks pulse.
-- Selecting a piece shows its stats as numbers on a small sword and shield icon floating above it.
+- Selecting or hovering a piece shows its stats as numbers on a small white sword and shield icon with a black outline, floating above it.
 - Later: a card's texture can be applied to its model, once cards have art.
 - Card to piece: a universal "fold" animation. The card turns into a ball of shifting polygons that shrinks and resolves into the piece.
 

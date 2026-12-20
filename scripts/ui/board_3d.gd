@@ -17,6 +17,7 @@ const LIGHT_NUDGE := 8.0     # extra degrees at each turn end
 const LIGHT_PITCH := -40.0
 const TILT_YAW := 4.0        # degrees the view turns toward the cursor at the board's edge
 const TILT_PITCH := 3.0
+const BADGE_OUTLINE := 0.035  # black outline around the sword and shield badges
 
 var game: GameState
 var viewer := 0                   # whose side the camera sits on
@@ -174,7 +175,6 @@ func _gui_input(event: InputEvent) -> void:
 		if c != _hover:
 			_hover = c
 			_draw_hover()
-			_draw_stats()
 
 
 ## Cursor (or last tap) position as -1..1 from the board's centre.
@@ -667,7 +667,10 @@ func _draw_hover() -> void:
 	if game == null or not GameState.in_bounds(_hover) or _hover == selected:
 		return
 	var p := game.piece_at(_hover)
-	if p.is_empty() or game.card_of(p).type != "unit":
+	if p.is_empty():
+		return
+	_stat_badges(_hover_marks, _hover)
+	if game.card_of(p).type != "unit":
 		return
 	var card := game.card_of(p)
 	var flip := 1 if p.owner == 0 else -1
@@ -731,39 +734,32 @@ func _line(parent: Node3D, a: Vector2i, b: Vector2i, col: Color, edge_col: Color
 func _draw_stats() -> void:
 	for ch in _stats.get_children():
 		ch.queue_free()
-	# The hovered piece, or else the selected one.
-	var c := _hover if GameState.in_bounds(_hover) and not game.piece_at(_hover).is_empty() else selected
-	if not GameState.in_bounds(c):
-		return
-	var p := game.piece_at(c)
+	if GameState.in_bounds(selected):
+		_stat_badges(_stats, selected)
+
+
+## Sword (offense, units only) and shield (defense) badges above the piece on a cell.
+## Used for the selected piece and the hovered one.
+func _stat_badges(parent: Node3D, cell: Vector2i) -> void:
+	var p := game.piece_at(cell)
 	if p.is_empty():
 		return
 	var card := game.card_of(p)
-	var at := cell_pos(c) + Vector3(0, top_y(c) + 1.15, 0)
 	var holder := Node3D.new()
-	holder.position = at
-	_stats.add_child(holder)
+	holder.position = cell_pos(cell) + Vector3(0, top_y(cell) + 1.15, 0)
+	parent.add_child(holder)
 	var cam_right := _cam.global_transform.basis.x
 	if card.type == "unit":
 		_badge(holder, -cam_right * 0.28, _sword(), str(card.off))
-	_badge(holder, cam_right * 0.28 if card.type == "unit" else Vector3.ZERO, _shield(), str(game.effective_def(c)))
+	_badge(holder, cam_right * 0.28 if card.type == "unit" else Vector3.ZERO, _shield(), str(game.effective_def(cell)))
 
 
 func _badge(parent: Node3D, offset: Vector3, pts: PackedVector2Array, text: String) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for idx in Geometry2D.triangulate_polygon(pts):
-		st.add_vertex(Vector3(pts[idx].x, pts[idx].y, 0))
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	var m := _flat(Color.WHITE)
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.no_depth_test = true
-	m.render_priority = 1
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.position = offset
-	parent.add_child(mi)
+	# Black outline: the same shape grown outward with sharp (mitred) corners, drawn behind.
+	var grown := Geometry2D.offset_polygon(pts, BADGE_OUTLINE, Geometry2D.JOIN_MITER)
+	if not grown.is_empty():
+		_badge_shape(parent, offset, grown[0], Color.BLACK, 0)
+	_badge_shape(parent, offset, pts, Color.WHITE, 1)
 	var l := Label3D.new()
 	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	l.text = text
@@ -777,6 +773,23 @@ func _badge(parent: Node3D, offset: Vector3, pts: PackedVector2Array, text: Stri
 	l.pixel_size = 0.004
 	l.position = offset
 	parent.add_child(l)
+
+
+func _badge_shape(parent: Node3D, offset: Vector3, pts: PackedVector2Array, col: Color, priority: int) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for idx in Geometry2D.triangulate_polygon(pts):
+		st.add_vertex(Vector3(pts[idx].x, pts[idx].y, 0))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := _flat(col)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.no_depth_test = true
+	m.render_priority = priority
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = offset
+	parent.add_child(mi)
 
 
 func _sword() -> PackedVector2Array:
