@@ -23,8 +23,10 @@ Each unit has a 5x5 pattern centred on itself. "Forward" is toward the opponent,
 
 ## Setup
 - Who goes first is random (coin flip).
-- Starting hand: 5. Each player places 1 to 3 unit or building cards from hand anywhere in their first two rows. Action cards cannot be placed in setup.
-- Players take turns placing one card at a time, the coin-flip winner first (changed 2026-12-20). Instead of placing, a player who has placed at least one card may press Done; from then on the other player places alone. A player stops automatically after 3. A player with no unit or building in hand can press Done without placing. Play starts when both are done.
+- Starting hand: 5. Each player places 1 to 3 unit or building cards from hand anywhere in their first two rows, **at least one of them a unit** (changed 2026-12-20). Action cards cannot be placed in setup.
+- Players take turns placing one card at a time, the coin-flip winner first. Instead of placing, a player who has placed a unit may press Done; from then on the other player places alone. A player stops automatically after 3 (the third card must be a unit if none is placed yet). Play starts when both are done.
+- **Mulligan** (added 2026-12-20): before placing their first card, a player may shuffle their hand into their deck and draw a new one. The first mulligan is free (5 cards); each later one draws one card fewer (4, 3, 2, 1). A mulligan does not end their setup turn.
+- **Automatic mulligan**: an opening hand (or a mulligan) with no unit is reshuffled and redrawn at the same size, for free. Decks always hold at least one unit, so this ends.
 
 ## Turn structure
 There is no draw at the start of the turn.

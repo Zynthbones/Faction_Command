@@ -60,6 +60,15 @@ static func play_out(g: GameState, max_steps := 4000) -> int:
 static func _setup_command(g: GameState, me: int) -> Dictionary:
 	if g.setup_placed[me] >= GameState.SETUP_PIECES:
 		return {"t": "setup_done"}
+	# Mulligan once if the hand has only one card that can be placed.
+	if g.mulligans[me] == 0 and g.mulligan_size(me) > 0:
+		var placeable := 0
+		for id in g.hands[me]:
+			if CardDB.get_card(id).type != "action":
+				placeable += 1
+		if placeable <= 1:
+			return {"t": "mulligan"}
+	var need_unit: bool = g.setup_placed[me] == GameState.SETUP_PIECES - 1 and not g.has_placed_unit(me)
 	var best_i := -1
 	var best_v := -1.0
 	var units_on_board := 0
@@ -68,7 +77,7 @@ static func _setup_command(g: GameState, me: int) -> Dictionary:
 			units_on_board += 1
 	for i in g.hands[me].size():
 		var card := CardDB.get_card(g.hands[me][i])
-		if card.type == "action":
+		if card.type == "action" or (need_unit and card.type != "unit"):
 			continue
 		var v: float = card.off * 1.6 + card.def + card.effects.size()
 		if card.type == "building":
@@ -76,8 +85,8 @@ static func _setup_command(g: GameState, me: int) -> Dictionary:
 		if v > best_v:
 			best_v = v
 			best_i = i
-	if best_i < 0 or (best_v < 0 and g.setup_placed[me] > 0):
-		return {"t": "setup_done"} if g.setup_placed[me] > 0 or not g.has_setup_card(me) else {}
+	if best_i < 0 or (best_v < 0 and g.has_placed_unit(me)):
+		return {"t": "setup_done"} if g.has_placed_unit(me) or not g.has_unit_in_hand(me) else {}
 	var cells := g.setup_cells(me)
 	var front := 1 if me == 0 else GameState.SIZE - 2
 	var card := CardDB.get_card(g.hands[me][best_i])
