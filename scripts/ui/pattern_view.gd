@@ -5,6 +5,7 @@ extends Control
 
 var pattern: Array = []
 var accent := Color("00f0ff")
+var team := 0      # whose colour the move hexagons use (white or black)
 
 
 static func shape(kind: String, center: Vector2, r: float) -> PackedVector2Array:
@@ -38,7 +39,12 @@ func _draw() -> void:
 			p = center + d * cs * 2.0
 			draw_line(center + d * cs * 0.45, p, Color.BLACK, 3.0)
 		var pts := shape(e[0], p, cs * 0.3)
-		draw_colored_polygon(pts, Color(accent, 0.55))
+		var fill := Color(accent, 0.55)
+		var edge := Color.BLACK
+		if e[0] == "m":
+			fill = Board3D._team(team)
+			edge = Board3D._team(1 - team)
+		draw_colored_polygon(pts, fill)
 		var loop := pts.duplicate()
 		loop.append(pts[0])
-		draw_polyline(loop, Color.BLACK, 2.5)
+		draw_polyline(loop, edge, 2.5)

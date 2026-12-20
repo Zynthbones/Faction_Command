@@ -7,6 +7,7 @@ var detail: CardDetail
 var status_label: Label
 var log_label: RichTextLabel
 var hand_box: HBoxContainer
+var icons: PieceIcons
 
 var prompt_panel: PanelContainer
 var prompt_title: Label
@@ -58,6 +59,9 @@ func _ready() -> void:
 	ai_timer.one_shot = true
 	ai_timer.timeout.connect(_ai_step)
 	add_child(ai_timer)
+	icons = PieceIcons.new()
+	add_child(icons)
+	icons.icons_ready.connect(_fill_hand)
 	_build_ui()
 	_new_game()
 
@@ -459,17 +463,8 @@ func _refresh() -> void:
 			btn_bombard.visible = true
 			btn_bombard.text = "Back to normal moves" if bombard_mode else "Shell an empty square"
 
-	# Hand and archive
-	for ch in hand_box.get_children():
-		ch.queue_free()
-	for i in game.hands[cur].size():
-		_hand_button(game.hands[cur][i], i, false, i == selected_hand)
-	if not game.archives[cur].is_empty():
-		var l := Label.new()
-		l.text = "Archive%s:" % ("" if game.has_library(cur) else " (needs a library)")
-		hand_box.add_child(l)
-		for i in game.archives[cur].size():
-			_hand_button(game.archives[cur][i], i, true, i == selected_archive)
+	detail.default_owner = cur
+	_fill_hand()
 
 	# Board highlights
 	board.selected = selected_cell
@@ -555,6 +550,21 @@ func _cycle_speed() -> void:
 	_refresh()
 
 
+## Hand and archive cards of the player whose hand is shown.
+func _fill_hand() -> void:
+	var cur := _viewer()
+	for ch in hand_box.get_children():
+		ch.queue_free()
+	for i in game.hands[cur].size():
+		_hand_button(game.hands[cur][i], i, false, i == selected_hand)
+	if not game.archives[cur].is_empty():
+		var l := Label.new()
+		l.text = "Archive%s:" % ("" if game.has_library(cur) else " (needs a library)")
+		hand_box.add_child(l)
+		for i in game.archives[cur].size():
+			_hand_button(game.archives[cur][i], i, true, i == selected_archive)
+
+
 func _hand_button(id: String, i: int, archive: bool, pressed: bool) -> void:
 	var card := CardDB.get_card(id)
 	var b := Button.new()
@@ -563,6 +573,18 @@ func _hand_button(id: String, i: int, archive: bool, pressed: bool) -> void:
 	b.button_pressed = pressed
 	var stats: String = "Off %d / Def %d" % [card.off, card.def] if card.type == "unit" else card.type.capitalize()
 	b.text = "%s\n%s" % [card.name, stats]
+	b.icon = icons.icon(id, _viewer())
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.add_theme_font_size_override("font_size", 20)
+	# Mid-grey card face so both white and black icons show; the accent edge marks the picked card.
+	var accent := Session.accent(_viewer())
+	b.add_theme_stylebox_override("normal", HexStyleBox.new(Color(0.36, 0.36, 0.37), Color(0.6, 0.6, 0.6), 2.0))
+	b.add_theme_stylebox_override("hover", HexStyleBox.new(Color(0.42, 0.42, 0.43), UiTheme.SOFT_WHITE, 2.0))
+	b.add_theme_stylebox_override("pressed", HexStyleBox.new(Color(0.36, 0.36, 0.37), accent, 5.0))
+	b.add_theme_stylebox_override("hover_pressed", HexStyleBox.new(Color(0.42, 0.42, 0.43), accent, 5.0))
+	for c in ["font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, UiTheme.SOFT_WHITE)
 	if archive:
 		b.modulate = Color(0.8, 0.8, 0.8)
 	b.pressed.connect(_on_hand_pressed.bind(i, archive))

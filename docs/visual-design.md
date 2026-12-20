@@ -23,9 +23,9 @@ Agreed 2026-12-20. Change this doc first, then the code.
 ## Pieces
 - Simple origami shapes, as simple as possible while still distinct, like chess pieces. No legs.
 - Each piece stands on a base. **The number of sides on the base is the piece's defense** (minimum 3, so defense 0 to 3 shows as a triangle).
-- **The dots of its shading show offense**: 0 dots, 1 plain dots, 2 short lines, 3 triangles, 4 four-point stars, 5 five-point stars, and so on.
+- **The dots of its shading show offense**: 0 tiny points, 1 plain dots, 2 short lines, 3 triangles, 4 four-point stars, 5 five-point stars, and so on.
 - Greyish models get a pure black or white border (the owner's colour). Created pieces (bugs, extra warriors, canons, fire) have that border dotted.
-- Wounded pieces tip onto their side.
+- Wounded pieces stay upright and crack: jagged straight-line cracks run across the piece. Through the cracks a grid of large cubes, alternating the accent and the opposite team colour, drifts slowly past, so the cracks pulse.
 - Selecting a piece shows its stats as numbers on a small sword and shield icon floating above it.
 - Later: a card's texture can be applied to its model, once cards have art.
 - Card to piece: a universal "fold" animation. The card turns into a ball of shifting polygons that shrinks and resolves into the piece.
@@ -37,12 +37,19 @@ Buildings (lower and squarer): Bricks and Roads (stacked bricks), Library (stand
 
 "Curves" such as the halo, dome and bowl are faceted (made of flat faces).
 
+## Light and shadow
+- Pieces cast shadows on the board, drawn as grey halftone dots (no solid shadows).
+- The light only sets the shadows' direction. It orbits very slowly above the board and briefly speeds up for a few degrees at each turn end.
+- The board tilts and shifts a few degrees toward the cursor (touch: toward the last tap) to sell the 3D.
+
 ## Highlights
+- Move hexagons and slide lines are in the acting player's colour (white or black) with an opposite-colour edge. Attacks, both, and choices use the accent.
 - Moves are hexagons, attacks are triangles, squares that are both get a six-point star. Choices use the accent colour.
 - Hovering a piece projects small 3D icons over the board showing its moves and attacks. Slide moves are arrows: lines ending in a hexagon. Arrows or squares that are both move and attack get a six-point star.
 
 ## Cards
-- For now a card shows the piece's model. Simple icons later.
+- Hand cards show a small flat icon of the piece: its silhouette as an edge line in the owner's colour with a semi-transparent opposite-colour inside. Action cards share one action icon for now.
+- Selecting a card shows its piece slowly turning beside the description.
 
 ## Input
 - Desktop: left click selects, right click confirms.
