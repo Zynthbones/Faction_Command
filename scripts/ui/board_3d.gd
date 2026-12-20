@@ -137,6 +137,8 @@ func _process(delta: float) -> void:
 ## The light only steers the shadows. It orbits slowly and swings a few degrees more at each turn end.
 func _aim_light() -> void:
 	_light.rotation_degrees = Vector3(LIGHT_PITCH, _light_yaw + _light_extra, 0)
+	# Piece shading follows the same light (basis.z points back toward the light).
+	RenderingServer.global_shader_parameter_set("piece_light_dir", _light.transform.basis.z)
 
 
 func _nudge_light() -> void:

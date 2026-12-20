@@ -22,7 +22,9 @@ uniform float drift_speed = 0.12;
 varying vec3 piece_pos;
 varying vec3 piece_normal;
 
-const vec3 LIGHT_DIR = vec3(-0.45, 0.65, 0.62);   // view space, from upper left
+// World-space direction toward the light. The board sets it every frame from the light that
+// casts the shadows, so dot shading sits on the side away from the light, with the shadows.
+global uniform vec3 piece_light_dir;
 
 void vertex() {
 	piece_pos = (part_xform * vec4(VERTEX, 1.0)).xyz;
@@ -104,7 +106,8 @@ float crack_line(vec3 p, vec3 n) {
 }
 
 void fragment() {
-	float lit = clamp(dot(normalize(NORMAL), normalize(LIGHT_DIR)), 0.0, 1.0);
+	vec3 world_n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float lit = clamp(dot(world_n, normalize(piece_light_dir)), 0.0, 1.0);
 	float dark = 1.0 - lit;
 	vec3 col = base_color;
 	if (dot_points >= 0 && dark > 0.3) {

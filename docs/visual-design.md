@@ -51,7 +51,7 @@ Buildings (lower and squarer): Bricks and Roads (stacked bricks), Library (stand
 
 ## Light and shadow
 - Pieces cast shadows on the board, drawn as grey halftone dots (no solid shadows).
-- The light only sets the shadows' direction. It orbits very slowly above the board and briefly speeds up for a few degrees at each turn end.
+- The light sets the direction of the shadows and of the pieces' dot shading (dots on the faces turned away from it), never brightness. It orbits very slowly above the board and briefly speeds up for a few degrees at each turn end.
 - The board tilts and shifts a few degrees toward the cursor (touch: toward the last tap) to sell the 3D.
 
 ## Background

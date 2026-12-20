@@ -51,6 +51,7 @@ func _ready() -> void:
 	_light.directional_shadow_max_distance = 40.0
 	_light.rotation_degrees = Vector3(-40, 35, 0)
 	_vp.add_child(_light)
+	RenderingServer.global_shader_parameter_set("piece_light_dir", _light.transform.basis.z)
 	_cam = Camera3D.new()
 	_cam.fov = 40
 	_vp.add_child(_cam)
