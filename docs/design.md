@@ -41,7 +41,7 @@ An action can:
 - **draw** a card, or two if you have a unit on a resource space. If your deck runs out after the first card, you just get one. Then, if you control two resource spaces, the bottom card of your discard pile is shuffled into your deck (no pick).
 - **play** a card from hand. After playing a unit, discard a card from your hand (skipped if your hand is empty; this counts as a discard for Temple, but not toward the 2-per-turn limit, and gives no action).
 - **recycle**: put the two bottom cards of your discard pile into your deck, then shuffle (only while you control 2 or more resource spaces)
-- **activate**: trigger every "Active" effect on all your units and buildings at once
+- **activate**: trigger every "Active" effect on all your units and buildings at once. They fire one card at a time in board order; a piece moved by an earlier one fires from where it now is, and a piece killed by an earlier one does not fire.
 - use one unit's or building's **ability** (each ability costs its own action)
 
 ## Playing units and buildings
@@ -130,6 +130,7 @@ Action cards
 - AI vs AI shows Pause/Resume and a speed button (Slow, Normal, Fast).
 - The AI is basic: it tries every legal action one step ahead and picks the best-scoring board (material, threats, resource spaces, cards). It can see its own deck order, a small cheat to fix later.
 - Balance runs: `godot --headless --path . -s res://tests/ai_match.gd -- 20 Vanguard Swarm` prints wins and average game length.
+- Card balance: `tests/balance_run.gd -- <games> <seed> <out.jsonl>` plays random legal decks against each other; `python3 tests/balance_report.py <files>` ranks cards by win-rate impact per copy and shows how the AI used each one.
 
 ## Help for new players
 - Tutorial ("How to play" on the main menu): a scripted 14-step first game on a fixed board. Black passes while you learn; only the highlighted spot can be tapped. It covers reading pieces, moving, wounding then killing, discarding for an action, drawing 2 from a resource space, and playing a unit. After the last step the normal AI plays black.

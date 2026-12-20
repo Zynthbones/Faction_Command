@@ -20,3 +20,4 @@ A card game like Magic: The Gathering, but units fight on a chess-like grid boar
 - Online over real ENet: run `-s res://tests/net_smoke.gd -- host` in the background, then `-- join`; both print the same winner.
 - Hand hover dead zone (needs xvfb, not --headless): `xvfb-run godot --path . --rendering-method gl_compatibility --resolution 1920x1080 -s res://tests/test_hand_hover.gd` must print "all passed".
 - AI balance run: `godot --headless --path . -s res://tests/ai_match.gd -- <games> <deckA> <deckB>`.
+- Card balance data: `godot --headless --path . -s res://tests/balance_run.gd -- <games> <seed> /tmp/run.jsonl` (random decks, about 1 s per game), then `python3 tests/balance_report.py /tmp/run*.jsonl`.

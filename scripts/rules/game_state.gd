@@ -658,7 +658,7 @@ func do_activate() -> bool:
 				if fire_done:
 					continue
 				fire_done = true
-			pending.append({"kind": e[1], "player": current, "src": c, "card": p.card,
+			pending.append({"kind": e[1], "player": current, "src": c, "card": p.card, "pid": p.id,
 				"picks": [], "data": {}, "optional": e[1] == "dark_altar"})   # only "may" effects can be skipped
 	_pump()
 	return true
@@ -1164,6 +1164,14 @@ func _pump() -> void:
 			var e: Dictionary = pending[0]
 			if local_player >= 0 and e.player != local_player:
 				return   # the other player's choice: their copy, which can see their cards, takes over
+			if e.has("pid") and e.picks.is_empty():
+				# An earlier Active in the same activation may have moved or killed this piece.
+				var at := cell_of_piece(e.pid)
+				if at == Vector2i(-1, -1):
+					_pump_work += 1
+					pending.pop_front()
+					continue
+				e.src = at
 			var req := _request(e)
 			if req.is_empty():
 				_pump_work += 1
