@@ -26,6 +26,7 @@ var filter := "all"
 
 var _decks: Array = []
 var _gallery_btn: Button      # debug button, home page only
+var _rulebook: Rulebook
 
 
 func _ready() -> void:
@@ -38,6 +39,9 @@ func _ready() -> void:
 	pages.play = _build_play()
 	pages.decks = _build_deck_list()
 	pages.edit = _build_editor()
+	_rulebook = Rulebook.new()
+	_rulebook.visible = false
+	add_child(_rulebook)
 	_show("home")
 
 
@@ -90,6 +94,8 @@ func _build_home() -> Control:
 	var t := _title(v, "Card Board Game", 72)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_button(v, "Play", func(): _show("play"), 520)
+	_button(v, "How to play (tutorial)", _start_tutorial, 520)
+	_button(v, "Rulebook", func(): _rulebook.open(), 520)
 	_button(v, "Deck builder", func(): _show("decks"), 520)
 	# Debug: small gallery button at the right edge for looking at every piece model.
 	var gallery := Button.new()
@@ -103,6 +109,11 @@ func _build_home() -> Control:
 	add_child(gallery)
 	_gallery_btn = gallery
 	return page
+
+
+func _start_tutorial() -> void:
+	Session.tutorial = true
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
 # ---------------------------------------------------------------- play
@@ -182,6 +193,7 @@ func _start_game() -> void:
 		Session.decks[p] = d.cards.duplicate()
 		Session.ai[p] = who_pickers[p].selected == 1
 		Session.deck_names[p] = d.name
+	Session.tutorial = false
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 

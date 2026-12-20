@@ -37,15 +37,16 @@ func _init() -> void:
 	label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	label.add_theme_font_size_override("normal_font_size", 22)
 	label.add_theme_font_size_override("bold_font_size", 26)
+	label.meta_clicked.connect(func(meta): Tips.show_text(self, HelpText.tip(str(meta)), get_global_mouse_position()))
 	add_child(label)
 
 func show_card(card: Dictionary, wounded := false, owner := -1) -> void:
 	var s := "[b]%s[/b]  (%s)\n" % [card.name, card.title if card.type == "unit" else card.type.capitalize()]
 	if owner >= 0:
-		s += "Player %d%s\n" % [owner + 1, "  (wounded)" if wounded else ""]
+		s += "Player %d%s\n" % [owner + 1, "  ([url=wounded]wounded[/url])" if wounded else ""]
 	if card.type == "unit":
-		s += "Offense %d   Defense %d\n" % [card.off, card.def]
-	s += "\n" + card.text
+		s += "[url=offense]Offense[/url] %d   [url=defense]Defense[/url] %d\n" % [card.off, card.def]
+	s += "\n" + HelpText.linkify(card.text)
 	if card.notes != "":
 		s += "\n\n[color=#fff200]Note: %s[/color]" % card.notes
 	label.text = s
