@@ -65,7 +65,7 @@ An action can:
 - Keep pace up: avoid deck searches and picks from piles.
 
 ## Card readings
-Confirmed: Mercenary attacks further than it moves. Corrupted attacks backward (from behind the opponent). Cryptid has no offense and moves along the outer columns (Cryptid is not in the card list yet).
+Confirmed: Mercenary attacks further than it moves. Corrupted attacks backward (from behind the opponent). Hermit (formerly Cryptid) has no offense and moves along the outer columns.
 
 The rest are readings of the card text that have not been confirmed yet. Correct any that are wrong.
 
@@ -76,7 +76,7 @@ Units
 - Demon Hellish Scream: hits the first piece in the chosen direction, friend or foe.
 - Archivist Dark Magic and Canon Fire!: pick any square straight ahead in the same column.
 - Corrupted Shadow Rebirth: offered when it would die and its owner has a card in hand; it comes back unwounded. The attacker still counts it as a kill.
-- Mariner Making Waves: after any move it makes itself, every unit next to the squares it moved through is pushed one square straight away, if the square behind it is empty. No choice. A unit is pushed diagonally only if it is not next to the path in a straight line.
+- Mariner Making Waves (confirmed): after any move it makes itself, every unit next to the squares it moved through is pushed one square straight away, if the square behind it is empty. No choice. A unit is pushed diagonally only if it is not next to the path in a straight line.
 - Saint: heals only wounded friendly units within 2 squares.
 - Hero: Save the Day and Sweeping Attack target enemy pieces only, up to 3 different ones. Moves exactly 2 squares in any direction (jumping); attacks in a line straight ahead, left and right.
 - Machine Charge Gun: fires from wherever the Machine is when the shot goes off; if the Machine is gone, it fizzles.
@@ -126,5 +126,3 @@ Action cards
 
 ## Open questions
 - Balance pass now that the basics are playable.
-- Making Waves: the card text says "any chosen units", but the game pushes every unit it can with no choice (an earlier note also said it must push at least one). Which is right?
-- Cryptid: confirmed on 2026-12-19 but not in the card list. Add it or drop it?
