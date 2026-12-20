@@ -105,7 +105,7 @@ static func _build() -> void:
 		_pat([_p("m","j",[[0,2],[0,1],[0,-1],[0,-2],[1,0],[-1,0],[2,0],[-2,0]]), _p("a","j",DIAG)]),
 		[["passive", "crusade_train", "The Crusade Train Has No Brakes"]])
 	_unit("mariner", "Mariner", 3, 2,
-		"Passive - Making Waves: when this piece moves, any chosen units adjacent to a space moved through are moved one space away.",
+		"Passive - Making Waves: when this piece moves, every unit adjacent to a space it moved through is pushed one space away, if that space is empty.",
 		_pat([_p("b","s",ORTHO)]),
 		[["passive", "making_waves", "Making Waves"]])
 	_unit("saint", "Saint", 2, 1,
