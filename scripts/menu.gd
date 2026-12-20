@@ -1,0 +1,394 @@
+extends Control
+## Main menu: Play (pick a deck for each player) and the deck builder.
+
+var pages: Dictionary = {}
+
+# Play page
+var deck_pickers: Array[OptionButton] = []
+var play_error: Label
+
+# Deck list page
+var deck_list: ItemList
+var list_info: Label
+
+# Deck editor page
+var edit_name: LineEdit
+var edit_count: Label
+var edit_error: Label
+var edit_detail: CardDetail
+var pool_grid: GridContainer
+var deck_items: ItemList
+var edit_cards: Array = []
+var edit_selected := ""
+var edit_original_name := ""
+var filter := "all"
+
+var _decks: Array = []
+
+
+func _ready() -> void:
+	var t := Theme.new()
+	t.default_font_size = 26
+	theme = t
+	var bg := ColorRect.new()
+	bg.color = Color("23262e")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	pages.home = _build_home()
+	pages.play = _build_play()
+	pages.decks = _build_deck_list()
+	pages.edit = _build_editor()
+	_show("home")
+
+
+func _page() -> MarginContainer:
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, 24)
+	add_child(m)
+	return m
+
+
+func _button(parent: Control, text: String, cb: Callable, min_w := 0) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(min_w, 80)
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+
+func _title(parent: Control, text: String, size := 44) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	parent.add_child(l)
+	return l
+
+
+func _show(name: String) -> void:
+	_decks = DeckStore.all_decks()
+	for k in pages:
+		pages[k].visible = k == name
+	match name:
+		"play": _refresh_play()
+		"decks": _refresh_deck_list()
+
+
+# ---------------------------------------------------------------- home
+
+func _build_home() -> Control:
+	var page := _page()
+	var c := CenterContainer.new()
+	page.add_child(c)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 20)
+	c.add_child(v)
+	var t := _title(v, "Card Board Game", 72)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_button(v, "Play (pass and play)", func(): _show("play"), 520)
+	_button(v, "Deck builder", func(): _show("decks"), 520)
+	return page
+
+
+# ---------------------------------------------------------------- play
+
+func _build_play() -> Control:
+	var page := _page()
+	var c := CenterContainer.new()
+	page.add_child(c)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 20)
+	c.add_child(v)
+	_title(v, "Choose decks")
+	for p in 2:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 20)
+		v.add_child(row)
+		var l := Label.new()
+		l.text = "Player %d (%s)" % [p + 1, "blue" if p == 0 else "red"]
+		l.custom_minimum_size = Vector2(280, 0)
+		row.add_child(l)
+		var ob := OptionButton.new()
+		ob.custom_minimum_size = Vector2(520, 80)
+		row.add_child(ob)
+		deck_pickers.append(ob)
+	play_error = Label.new()
+	play_error.add_theme_color_override("font_color", Color("ff7a6e"))
+	play_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	play_error.custom_minimum_size = Vector2(800, 0)
+	v.add_child(play_error)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 20)
+	v.add_child(row2)
+	_button(row2, "Back", func(): _show("home"), 240)
+	_button(row2, "Start game", _start_game, 360)
+	return page
+
+
+func _refresh_play() -> void:
+	play_error.text = ""
+	for p in 2:
+		var ob := deck_pickers[p]
+		var prev := ob.get_item_text(ob.selected) if ob.selected >= 0 else ""
+		ob.clear()
+		var pick := -1
+		for i in _decks.size():
+			var d: Dictionary = _decks[i]
+			var tag := "" if DeckRules.validate(d.cards) == "" else "  (not legal)"
+			ob.add_item(d.name + tag, i)
+			if d.name + tag == prev or (prev == "" and pick < 0 and i == p):
+				pick = ob.item_count - 1
+		ob.select(maxi(pick, 0))
+
+
+func _start_game() -> void:
+	for p in 2:
+		var d: Dictionary = _decks[deck_pickers[p].get_selected_id()]
+		var err := DeckRules.validate(d.cards)
+		if err != "":
+			play_error.text = "Player %d's deck \"%s\": %s" % [p + 1, d.name, err]
+			return
+		Session.decks[p] = d.cards.duplicate()
+		Session.deck_names[p] = d.name
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+# ---------------------------------------------------------------- deck list
+
+func _build_deck_list() -> Control:
+	var page := _page()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	page.add_child(v)
+	_title(v, "Decks")
+	deck_list = ItemList.new()
+	deck_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	deck_list.add_theme_font_size_override("font_size", 30)
+	deck_list.item_selected.connect(func(_i): _update_list_info())
+	v.add_child(deck_list)
+	list_info = Label.new()
+	v.add_child(list_info)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	v.add_child(row)
+	_button(row, "Back", func(): _show("home"), 200)
+	_button(row, "New deck", func(): _open_editor("", []), 260)
+	_button(row, "Edit / copy", _edit_selected, 260)
+	_button(row, "Delete", _delete_selected, 200)
+	return page
+
+
+func _refresh_deck_list() -> void:
+	deck_list.clear()
+	for d in _decks:
+		var err := DeckRules.validate(d.cards)
+		var tag := "built-in" if d.builtin else "yours"
+		deck_list.add_item("%s   [%s, %d cards%s]" % [d.name, tag, d.cards.size(), "" if err == "" else ", not legal"])
+	list_info.text = "Tap a deck, then Edit. Built-in decks open as a copy you can save under a new name."
+
+
+func _selected_deck() -> Dictionary:
+	var sel := deck_list.get_selected_items()
+	return _decks[sel[0]] if sel.size() > 0 else {}
+
+
+func _update_list_info() -> void:
+	var d := _selected_deck()
+	if d.is_empty():
+		return
+	var err := DeckRules.validate(d.cards)
+	list_info.text = "Ready to play." if err == "" else err
+
+
+func _edit_selected() -> void:
+	var d := _selected_deck()
+	if d.is_empty():
+		list_info.text = "Tap a deck first."
+		return
+	_open_editor(d.name + (" copy" if d.builtin else ""), d.cards, "" if d.builtin else d.name)
+
+
+func _delete_selected() -> void:
+	var d := _selected_deck()
+	if d.is_empty():
+		list_info.text = "Tap a deck first."
+		return
+	if d.builtin:
+		list_info.text = "Built-in decks cannot be deleted."
+		return
+	DeckStore.delete_deck(d.name)
+	_show("decks")
+
+
+# ---------------------------------------------------------------- deck editor
+
+func _build_editor() -> Control:
+	var page := _page()
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 20)
+	page.add_child(h)
+
+	# Left: the card pool.
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 1.6
+	h.add_child(left)
+	var filters := HBoxContainer.new()
+	left.add_child(filters)
+	for f in ["all", "unit", "building", "action"]:
+		var b := _button(filters, f.capitalize() + ("s" if f != "all" else ""), _set_filter.bind(f))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 64
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	left.add_child(scroll)
+	pool_grid = GridContainer.new()
+	pool_grid.columns = 4
+	pool_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pool_grid.add_theme_constant_override("h_separation", 8)
+	pool_grid.add_theme_constant_override("v_separation", 8)
+	scroll.add_child(pool_grid)
+
+	# Middle: selected card.
+	var mid := VBoxContainer.new()
+	mid.custom_minimum_size = Vector2(420, 0)
+	h.add_child(mid)
+	edit_detail = CardDetail.new()
+	edit_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid.add_child(edit_detail)
+	var addrow := HBoxContainer.new()
+	mid.add_child(addrow)
+	var ba := _button(addrow, "+ Add", _add_selected)
+	ba.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var br := _button(addrow, "- Remove", _remove_selected)
+	br.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	# Right: the deck.
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(440, 0)
+	h.add_child(right)
+	edit_name = LineEdit.new()
+	edit_name.placeholder_text = "Deck name"
+	edit_name.custom_minimum_size.y = 70
+	right.add_child(edit_name)
+	edit_count = Label.new()
+	right.add_child(edit_count)
+	deck_items = ItemList.new()
+	deck_items.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	deck_items.item_selected.connect(_on_deck_item)
+	right.add_child(deck_items)
+	edit_error = Label.new()
+	edit_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(edit_error)
+	var row := HBoxContainer.new()
+	right.add_child(row)
+	var bb := _button(row, "Back", func(): _show("decks"))
+	bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bs := _button(row, "Save", _save_deck)
+	bs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return page
+
+
+func _open_editor(name: String, cards: Array, original := "") -> void:
+	edit_name.text = name
+	edit_original_name = original
+	edit_cards = cards.duplicate()
+	edit_selected = ""
+	edit_detail.clear()
+	edit_error.text = ""
+	_show("edit")
+	_refresh_pool()
+	_refresh_deck()
+
+
+func _set_filter(f: String) -> void:
+	filter = f
+	_refresh_pool()
+
+
+func _refresh_pool() -> void:
+	for ch in pool_grid.get_children():
+		ch.queue_free()
+	var counts := DeckRules.count(edit_cards)
+	for id in DeckRules.pool():
+		var card := CardDB.get_card(id)
+		if filter != "all" and card.type != filter:
+			continue
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 130)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.toggle_mode = true
+		b.button_pressed = id == edit_selected
+		var stats: String = "Off %d / Def %d" % [card.off, card.def] if card.type == "unit" else card.type.capitalize()
+		var n: int = counts.get(id, 0)
+		b.text = "%s\n%s%s" % [card.name, stats, ("\nIn deck: %d" % n) if n > 0 else ""]
+		b.add_theme_font_size_override("font_size", 22)
+		b.pressed.connect(_select_card.bind(id))
+		pool_grid.add_child(b)
+
+
+func _refresh_deck() -> void:
+	deck_items.clear()
+	var counts := DeckRules.count(edit_cards)
+	var ids := counts.keys()
+	ids.sort_custom(func(a, b):
+		var ca := CardDB.get_card(a)
+		var cb := CardDB.get_card(b)
+		return ca.type + ca.name < cb.type + cb.name)
+	for id in ids:
+		deck_items.add_item("%dx  %s" % [counts[id], CardDB.get_card(id).name])
+		deck_items.set_item_metadata(deck_items.item_count - 1, id)
+	edit_count.text = "%d / %d cards" % [edit_cards.size(), DeckRules.DECK_SIZE]
+	var err := DeckRules.validate(edit_cards)
+	edit_count.add_theme_color_override("font_color", Color("7bd88f") if err == "" else Color("ffd27a"))
+
+
+func _select_card(id: String) -> void:
+	edit_selected = id
+	edit_detail.show_card(CardDB.get_card(id))
+	_refresh_pool()
+
+
+func _on_deck_item(i: int) -> void:
+	_select_card(deck_items.get_item_metadata(i))
+
+
+func _add_selected() -> void:
+	if edit_selected == "":
+		edit_error.text = "Tap a card first."
+		return
+	if DeckRules.count(edit_cards).get(edit_selected, 0) >= DeckRules.MAX_COPIES:
+		edit_error.text = "At most %d copies of a card." % DeckRules.MAX_COPIES
+		return
+	if edit_cards.size() >= DeckRules.DECK_SIZE:
+		edit_error.text = "The deck already has %d cards." % DeckRules.DECK_SIZE
+		return
+	edit_error.text = ""
+	edit_cards.append(edit_selected)
+	_refresh_pool()
+	_refresh_deck()
+
+
+func _remove_selected() -> void:
+	if edit_selected == "" or not edit_cards.has(edit_selected):
+		return
+	edit_error.text = ""
+	edit_cards.erase(edit_selected)
+	_refresh_pool()
+	_refresh_deck()
+
+
+func _save_deck() -> void:
+	var name := edit_name.text.strip_edges()
+	var err := DeckStore.save_deck(name, edit_cards)
+	if err != "":
+		edit_error.text = err
+		return
+	if edit_original_name != "" and name.to_lower() != edit_original_name.to_lower():
+		DeckStore.delete_deck(edit_original_name)
+	edit_original_name = name
+	var legal := DeckRules.validate(edit_cards)
+	edit_error.text = "Saved." if legal == "" else "Saved, but not playable yet: " + legal

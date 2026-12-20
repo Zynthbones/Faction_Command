@@ -3,9 +3,8 @@ extends Control
 
 var game := GameState.new()
 var board: BoardView
-var pattern_view: PatternView
+var detail: CardDetail
 var status_label: Label
-var detail_label: RichTextLabel
 var log_label: RichTextLabel
 var hand_box: HBoxContainer
 var btn_done: Button
@@ -32,7 +31,10 @@ func _ready() -> void:
 
 
 func _new_game() -> void:
-	game.new_game(GameState.random_deck(randi()), GameState.random_deck(randi()))
+	var d1: Array = Session.decks[0] if not Session.decks[0].is_empty() else GameState.random_deck(randi())
+	var d2: Array = Session.decks[1] if not Session.decks[1].is_empty() else GameState.random_deck(randi())
+	game.new_game(d1, d2)
+	detail.clear()
 	selected_hand = -1
 	selected_cell = Vector2i(-1, -1)
 	_shown_player = -1
@@ -69,15 +71,9 @@ func _build_ui() -> void:
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.add_theme_font_size_override("font_size", 30)
 	left.add_child(status_label)
-	pattern_view = PatternView.new()
-	pattern_view.custom_minimum_size = Vector2(260, 260)
-	left.add_child(pattern_view)
-	detail_label = RichTextLabel.new()
-	detail_label.bbcode_enabled = true
-	detail_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	detail_label.add_theme_font_size_override("normal_font_size", 22)
-	detail_label.add_theme_font_size_override("bold_font_size", 26)
-	left.add_child(detail_label)
+	detail = CardDetail.new()
+	detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(detail)
 
 	# Center: the board.
 	board = BoardView.new()
@@ -97,7 +93,12 @@ func _build_ui() -> void:
 	btn_discard = _button(right, "Discard selected (+1 action)", _on_discard)
 	btn_play_action = _button(right, "Play selected action", _on_play_action)
 	btn_end = _button(right, "End turn", _on_end_turn)
-	_button(right, "New game", _new_game)
+	var row := HBoxContainer.new()
+	right.add_child(row)
+	var b_new := _button(row, "Restart", _new_game)
+	b_new.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var b_menu := _button(row, "Menu", func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	b_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	log_label = RichTextLabel.new()
 	log_label.scroll_following = true
 	log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -219,7 +220,7 @@ func _on_play_action() -> void:
 
 func _on_overlay_pressed() -> void:
 	if game.phase == GameState.Phase.OVER:
-		_new_game()
+		get_tree().change_scene_to_file("res://scenes/menu.tscn")
 		return
 	_shown_player = game.current
 	_refresh()
@@ -240,23 +241,7 @@ func _show_piece(c: Vector2i) -> void:
 
 
 func _show_card(card: Dictionary, wounded: bool, owner: int = -1) -> void:
-	var s := "[b]%s[/b]  (%s)\n" % [card.name, card.title]
-	if owner >= 0:
-		s += "Player %d%s\n" % [owner + 1, "  (wounded)" if wounded else ""]
-	if card.type == "unit":
-		s += "Offense %d   Defense %d\n" % [card.off, card.def]
-	else:
-		s += card.type.capitalize() + "\n"
-	s += "\n" + card.text
-	if card.type != "action" and card.type != "unit":
-		s += "\n\n[i]Effects are not built yet.[/i]"
-	elif card.type == "unit" and card.id != "bug":
-		s += "\n\n[i]Abilities are not built yet; movement works.[/i]"
-	if card.notes != "":
-		s += "\n\n[color=#e0a800]Note: %s[/color]" % card.notes
-	detail_label.text = s
-	pattern_view.pattern = card.pattern
-	pattern_view.queue_redraw()
+	detail.show_card(card, wounded, owner)
 
 
 func _refresh() -> void:
@@ -265,7 +250,7 @@ func _refresh() -> void:
 	if game.phase == GameState.Phase.OVER:
 		overlay.visible = true
 		overlay_label.text = "Player %d wins!" % (game.winner + 1)
-		overlay_button.text = "New game"
+		overlay_button.text = "Back to menu"
 	elif _shown_player != cur:
 		overlay.visible = true
 		overlay_label.text = "Pass to Player %d" % (cur + 1)

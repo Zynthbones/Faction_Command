@@ -13,6 +13,7 @@ func _init() -> void:
 	test_attack_rules()
 	test_play_rules()
 	test_full_random_games()
+	test_decks()
 	print("Rules tests: %s" % ("all passed" if failures == 0 else "%d failed" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -116,3 +117,22 @@ func test_full_random_games() -> void:
 				"d": ok = g.do_draw()
 			check(ok, "random legal action %s accepted (seed %d)" % [o[0], s])
 		check(g.phase == GameState.Phase.OVER, "random game %d ended" % s)
+
+func test_decks() -> void:
+	for d in DeckStore.default_decks():
+		check(DeckRules.validate(d.cards) == "", "default deck %s is legal: %s" % [d.name, DeckRules.validate(d.cards)])
+	check(DeckRules.validate(["templar"]) != "", "short deck refused")
+	var four: Array = DeckStore.default_decks()[0].cards.duplicate()
+	four[0] = "bulwark"
+	check(DeckRules.validate(four) != "", "4 copies refused")
+	var saved_before := FileAccess.file_exists(DeckStore.SAVE_PATH)
+	var backup := FileAccess.get_file_as_string(DeckStore.SAVE_PATH) if saved_before else ""
+	check(DeckStore.save_deck("Vanguard", []) != "", "cannot overwrite built-in")
+	check(DeckStore.save_deck("Test deck", DeckStore.default_decks()[1].cards) == "", "save works")
+	var found := DeckStore.load_user_decks().filter(func(d): return d.name == "Test deck")
+	check(found.size() == 1 and found[0].cards.size() == 30, "load works")
+	DeckStore.delete_deck("Test deck")
+	check(DeckStore.load_user_decks().filter(func(d): return d.name == "Test deck").is_empty(), "delete works")
+	if saved_before:
+		var f := FileAccess.open(DeckStore.SAVE_PATH, FileAccess.WRITE)
+		f.store_string(backup)

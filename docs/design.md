@@ -50,6 +50,12 @@ Card wording: "Ability" = costs one action to use, one card at a time. "Active" 
 ## Multiplayer
 - Same-device pass-and-play (built) and online (later). Crossplay not a priority yet.
 
+## Decks and menu
+- Main menu: Play (pick a deck for each player) and Deck builder.
+- Deck builder: pick cards from the pool (filter by type), add or remove copies, name and save. A deck must have exactly 30 cards, at most 3 copies of each, and at least one unit. Unfinished decks can still be saved; they just cannot be played.
+- Built-in decks (cannot be edited or deleted; edit opens a copy): Vanguard, Skirmishers, Swarm. Units only until building and action effects exist.
+- Player decks are saved on the device (user://decks.json).
+
 ## Built so far (milestone 1)
 - Board, decks, hands, draw, setup, actions, discard-for-action, end turn.
 - Movement and attacks for the 19 drawn units. Wounds, kills and winning.
