@@ -44,6 +44,9 @@ var delayed: Array = []             # Charge Gun shots
 var unit_died_turn := -1            # for Mugging
 var building_deaths: Array = []     # [{turn, cell}] for Arson
 var log_lines: Array[String] = []
+## What just happened, for animations only (the rules never read it). Each entry is a small
+## Dictionary: {"k": "hit" | "die" | "draw" | "discard" | "play" | "play_action", ...}. Synced online.
+var fx: Array = []
 var quiet := false                  # clones made by the AI skip logging
 ## Online play: the seat this copy belongs to (0 or 1). -1 = this copy sees every card
 ## (pass-and-play, AI, tests). See "Online play" below.
@@ -72,6 +75,7 @@ func new_game(deck_p1: Array, deck_p2: Array, rng_seed: int = 0, first: int = 0)
 	unit_died_turn = -1
 	building_deaths = []
 	log_lines = []
+	fx = []
 	winner = -1
 	turn_number = 0
 	setup_placed = [0, 0]
@@ -122,6 +126,7 @@ func setup_place(hand_index: int, cell: Vector2i) -> bool:
 		return false
 	hands[current].remove_at(hand_index)
 	_place(id, current, cell)
+	_fx({"k": "play", "p": current, "at": cell, "id": board[cell].id, "card": id})
 	setup_placed[current] += 1
 	_log("P%d places %s on %s." % [current + 1, CardDB.get_card(id).name, cell_name(cell)])
 	if setup_placed[current] >= SETUP_PIECES:
@@ -506,6 +511,7 @@ func do_play(index: int, cell: Vector2i = Vector2i(-1, -1), from_archive := fals
 			return false
 		src.remove_at(index)
 		_use_action()
+		_fx({"k": "play_action", "p": current, "card": id})
 		_log("P%d plays %s." % [current + 1, card.name])
 		pending.append({"kind": "act_" + id, "player": current, "src": Vector2i(-1, -1), "card": id,
 			"picks": [], "data": {"card_id": id, "from_archive": from_archive}, "optional": false, "refund": true})
@@ -516,6 +522,7 @@ func do_play(index: int, cell: Vector2i = Vector2i(-1, -1), from_archive := fals
 			return false
 		src.remove_at(index)
 		_place(id, current, cell)
+		_fx({"k": "play", "p": current, "at": cell, "id": board[cell].id, "card": id})
 		_log("P%d plays %s on %s." % [current + 1, card.name, cell_name(cell)])
 		_on_played(cell)
 		if card.type == "unit" and not hands[current].is_empty():
@@ -975,6 +982,7 @@ func _resolve_effect(e: Dictionary) -> void:
 			var id: String = hands[me][hi]
 			hands[me].remove_at(hi)
 			_place(id, me, picks[1])
+			_fx({"k": "play", "p": me, "at": picks[1], "id": board[picks[1]].id, "card": id})
 			_log("Architect plays %s on %s." % [CardDB.get_card(id).name, cell_name(picks[1])])
 			_on_played(picks[1])
 		"anomaly_shift":
@@ -1418,6 +1426,8 @@ func _attack(offense: int, target: Vector2i, source: String, killer: Dictionary)
 		return "none"
 	var t: Dictionary = board[target]
 	var tc := card_of(t)
+	var hit := {"k": "hit", "from": killer.get("cell", Vector2i(-1, -1)), "at": target, "by": killer.get("id", -1), "id": t.id, "res": "ignored"}
+	_fx(hit)
 	var what := "%s attacks %s on %s at %d" % [source, tc.name, cell_name(target), offense]
 	if t.get("shield_by", -1) >= 0:
 		_log(what + ": shielded.")
@@ -1434,18 +1444,22 @@ func _attack(offense: int, target: Vector2i, source: String, killer: Dictionary)
 			_log(what + ": Bricks and Roads ignores the first attack this turn.")
 			return "ignored"
 		_log(what + ": destroyed.")
+		hit.res = "killed"
 		_kill(target, killer)
 		return "killed"
 	var def := effective_def(target)
 	if t.wounded or offense > def:
 		_log(what + " vs defense %d: killed." % def)
+		hit.res = "killed"
 		_kill(target, killer)
 		return "killed"
 	if _cursed_adjacent(target) and t.card != "cursed":
 		_log(what + " vs defense %d: would be wounded, so it dies next to the Cursed." % def)
+		hit.res = "killed"
 		_kill(target, killer)
 		return "killed"
 	t.wounded = true
+	hit.res = "wounded"
 	_log(what + " vs defense %d: wounded." % def)
 	return "wounded"
 
@@ -1553,6 +1567,7 @@ func _on_played(cell: Vector2i) -> void:
 
 func _discard(player: int, id: String) -> void:
 	discards[player].append(id)
+	_fx({"k": "discard", "p": player, "card": id})
 	for c in board:
 		if board[c].owner == player and board[c].card == "temple":
 			pending.append({"kind": "temple", "player": player, "src": c, "card": "temple", "picks": [], "data": {}, "optional": false})
@@ -1649,6 +1664,7 @@ func _draw(player: int) -> bool:
 		_finish(1 - player)
 		return false
 	hands[player].append(decks[player].pop_back())
+	_fx({"k": "draw", "p": player})
 	return true
 
 
@@ -1763,6 +1779,12 @@ func _log(s: String) -> void:
 		log_lines.append(s)
 
 
+## Records an event for the animations. AI trial copies (quiet) skip it.
+func _fx(e: Dictionary) -> void:
+	if not quiet:
+		fx.append(e)
+
+
 # ================================================================ commands and online play
 #
 # Every player input is a command Dictionary ({"t": "move", "from": .., "to": ..} and so on),
@@ -1777,7 +1799,7 @@ func _log(s: String) -> void:
 
 const _SYNCED := ["phase", "current", "actions_left", "discards_this_turn", "discard_bonus", "winner",
 	"turn_number", "first_player", "setup_placed", "setup_finished", "setup_pass", "discards", "board", "pending", "delayed",
-	"unit_died_turn", "building_deaths", "log_lines", "_next_piece_id", "revision"]
+	"unit_died_turn", "building_deaths", "log_lines", "fx", "_next_piece_id", "revision"]
 const _PRIVATE := ["decks", "hands", "archives"]
 
 

@@ -34,6 +34,7 @@ var filter := "all"
 var _decks: Array = []
 var _gallery_btn: Button      # debug button, home page only
 var _rulebook: Rulebook
+var _settings: SettingsPanel
 
 
 func _ready() -> void:
@@ -55,6 +56,9 @@ func _ready() -> void:
 	_rulebook = Rulebook.new()
 	_rulebook.visible = false
 	add_child(_rulebook)
+	_settings = SettingsPanel.new()
+	_settings.visible = false
+	add_child(_settings)
 	_show("home")
 
 
@@ -112,6 +116,7 @@ func _build_home() -> Control:
 	_button(v, "How to play (tutorial)", _start_tutorial, 520)
 	_button(v, "Rulebook", func(): _rulebook.open(), 520)
 	_button(v, "Deck builder", func(): _show("decks"), 520)
+	_button(v, "Settings", func(): _settings.open(), 520)
 	# Debug: small gallery button at the right edge for looking at every piece model.
 	var gallery := Button.new()
 	gallery.text = "Model gallery"

@@ -57,6 +57,8 @@ var speed_i := 1
 # Help
 var rulebook: Rulebook
 var tutorial: Tutorial
+var settings: SettingsPanel
+var fx_cards: FxCards
 
 
 func _ready() -> void:
@@ -117,7 +119,9 @@ func _new_game() -> void:
 # ---------------------------------------------------------------- layout
 
 func _build_ui() -> void:
-	add_child(Backdrop.new())
+	var bd := Backdrop.new()
+	bd.z_index = -2      # below cards tucking under the board (FxCards, z -1)
+	add_child(bd)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -214,6 +218,9 @@ func _build_ui() -> void:
 	b_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var b_rules := _button(row, "Rules", func(): rulebook.open())
 	b_rules.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var b_settings := _button(row, "Settings", func(): settings.open())
+	b_settings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	Tips.attach(b_settings, "Animation speed, or turn animations off.")
 	_attach_tips({b_new: "Start this game again from the beginning.", b_menu: "Leave this game and go back to the main menu.",
 		b_rules: "Open the rulebook."})
 	log_label = RichTextLabel.new()
@@ -269,9 +276,19 @@ func _build_ui() -> void:
 	var bt := BoardTips.new(self, board)
 	add_child(bt)
 
+	fx_cards = FxCards.new()
+	fx_cards.board = board
+	fx_cards.hand = hand_box
+	fx_cards.icons = icons
+	add_child(fx_cards)
+	board.cards = fx_cards
+
 	rulebook = Rulebook.new()
 	rulebook.visible = false
 	add_child(rulebook)
+	settings = SettingsPanel.new()
+	settings.visible = false
+	add_child(settings)
 
 	coin = CoinFlip.new()
 	add_child(coin)
@@ -644,7 +661,8 @@ func _ai_turn() -> bool:
 
 func _schedule_ai() -> void:
 	if _ai_turn() and not paused and not intro and ai_timer.is_stopped():
-		ai_timer.start(SPEEDS[speed_i][0])
+		# Let the last move's animations finish first.
+		ai_timer.start(maxf(SPEEDS[speed_i][0], board.busy_left() + 0.15))
 
 
 func _ai_step() -> void:
@@ -672,6 +690,8 @@ func _cycle_speed() -> void:
 ## Hand and archive cards of the player whose hand is shown, and the opponent's card count.
 func _fill_hand() -> void:
 	var cur := _viewer()
+	if fx_cards:
+		fx_cards.hand_owner = cur
 	hand_box.show_cards(game.hands[cur], game.archives[cur], selected_hand, selected_archive, cur, icons, card_tip)
 	var opp := hand_box.opp_backs
 	opp.player = 1 - cur

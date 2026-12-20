@@ -31,6 +31,17 @@ Agreed 2026-12-20. Change this doc first, then the code.
 - Later: a card's texture can be applied to its model, once cards have art.
 - Card to piece: a universal "fold" animation. The card turns into a ball of shifting polygons that shrinks and resolves into the piece.
 
+## Animations
+Snappy: each about 0.2 to 0.4 seconds at Normal speed (Settings: Slow, Normal, Fast, Off). When one action causes several things, they play in order.
+- **Play a card:** the card flies from the hand to its square, becomes a ball of shifting polygons, then resolves into the piece. Action cards fly to the board's centre and fold away edge-on.
+- **Attack that kills:** the attacker slides into the square and the target shatters into polygon shards. Ranged kills where the attacker stays put fire a strike first.
+- **Attack that does not kill:** a strike (a thin dart in the attacker's accent) flies to the target, the target shakes and its cracks appear, then the attacker slides to its new square (rules: Attacks, in `docs/design.md`).
+- **Wounded by anything:** the piece shakes as its cracks appear.
+- **Death not by attack** (actions, sacrifices): the piece flattens back into a card, flies around the nearest side of the board and tucks under it.
+- **Draw:** the inverse: a card slides out from under the board on the player's side and flies into the hand (face down until it lands).
+- **Discard:** the card flies from the hand past the board's edge and tucks under it.
+- **Turn end:** the light swings a few degrees (see Light and shadow).
+
 ### Piece ideas
 Units: Mercenary (paper dagger point-up in a cone), Bulwark (wide creased tower shield), Imperator (triangle figure, three-point crown), Demon (cone with two swept horns), Archivist (open book on its spine), Corrupted (crumpled jagged shape), Gambler (die on one corner), Templar (tall bishop shape with a cross fold), Mariner (paper boat), Saint (slim cone with a floating halo), Jester (three-point floppy hat), Broodlord (lumpy egg-sac dome), Hero (pawn with a cape fold), Machine (boxy turret with a long barrel), Aviator (paper aeroplane), Iterator (abstract knight's head), Architect (set-square triangle with a cut-out), Siege Engineer (block with a crane arm), Hermit (hooded cone), Hornet (diamond body, folded wings, stinger), Cursed (cracked faceted ball with one eye hole), Anomaly (impossible triangle), Bombardier (short mortar angled up), Warrior (pawn with a spear point), Bug (tiny folded beetle).
 
@@ -76,14 +87,15 @@ Buildings (lower and squarer): Bricks and Roads (stacked bricks), Library (stand
 ## Built so far (first pass, 2026-12-20)
 - 3D board (scripts/ui/board_3d.gd), raised resource tiles, camera flips to the acting human's side (fixed on white's side for AI vs AI).
 - All 41 piece shapes (scripts/ui/piece_models.gd), base sides = DEF + 2 (no base for buildings), halftone dot shapes = OFF (shaders/halftone.gdshader), black/white border with dotted border for created pieces (shaders/outline.gdshader).
-- Wounded pieces tip over; moves slide; new pieces use a first version of the fold animation.
+- Wounded pieces crack; moves slide.
+- Action animations (2026-12-20): fold, strike, shake, shatter, tuck under the board, draw and discard (scripts/ui/board_3d.gd for the board, scripts/ui/fx_cards.gd for flat cards). Frames: tests/screenshot_anims.gd.
 - Highlights: hexagon moves, triangle attacks, star for both, grey hexagons for placing. Hover projects the pattern with slide lines. Selected piece shows sword/shield numbers.
 - Tap or left click arms a target, a second tap or right click confirms.
 - Accent picker on the players screen; hexagonal coin flip picks who goes first.
 - Cut-corner UI boxes and the Outfit font (fonts/, SIL Open Font License).
 - Desktop cursor with the rotating bars.
 
-Not yet: card faces showing the model, death and attack animations, sound. Buildings and off-0 units have no dots (offense 0), so they render flat.
+Not yet: card faces showing the model, ability animations, sound. Buildings and off-0 units have no dots (offense 0), so they render flat.
 
 ## Debug model gallery
 - "Model gallery" (small button at the right of the main menu) shows every unit and building on one board. Drag to turn, right-drag or two fingers to pan, wheel or pinch to zoom. Buttons switch white/black and wounded.

@@ -134,9 +134,13 @@ Action cards
 - Tooltips: rest the pointer on (or touch and hold) any button, hand card, piece, highlighted square or resource space. Board tips explain offense and defense and say whether an attack would wound or kill. Underlined words in card text show their meaning when tapped.
 - Rulebook: from the main menu and the Rules button in a game. Text lives in `scripts/ui/help_text.gd`; keep it in step with this doc.
 
+## Settings
+- Settings page on the main menu and the Settings button in a game. Saved on the device (`user://settings.cfg`).
+- Animation speed: Slow, Normal (default), Fast or Off. Off shows every change at once. Animations never change the rules: the game records what happened (`GameState.fx`) and the screen plays it afterwards. Headless runs (tests, AI balance runs) skip them; the AI waits for them to finish before its next step.
+
 ## Built so far
 - All rules above, including every unit, building and action card effect.
-- Pass-and-play, AI opponent, deck builder, tutorial, tooltips and rulebook, online play with join codes, visual passes 1 and 2 (see `docs/visual-design.md`).
+- Pass-and-play, AI opponent, deck builder, tutorial, tooltips and rulebook, online play with join codes, visual passes 1 and 2, action animations and a settings page (see `docs/visual-design.md`).
 
 ## Open questions
 - Balance pass now that the basics are playable.

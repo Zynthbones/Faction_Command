@@ -45,6 +45,24 @@ var _last_turn := -1
 var _tilt := Vector2.ZERO         # -1..1, eased toward _tilt_target
 var _tilt_target := Vector2.ZERO
 
+# Animations (see _plan_fx). Times are seconds before Settings' speed is applied.
+const T_FLY := 0.26       # card from hand to board
+const T_FOLD := 0.3       # polygon ball resolving into a piece
+const T_SLIDE := 0.24     # attacker sliding in
+const T_STRIKE := 0.16    # projectile flight
+const T_SHAKE := 0.2      # wounded shake
+const T_SHATTER := 0.4
+const T_TUCK := 0.42      # piece folding back to a card and tucking under the board
+var cards: FxCards        # 2D card flights (hand, draw, discard); set by main.gd
+var _fx_seen := 0
+var _synced_once := false
+var _move_delay := {}     # piece id -> seconds to wait before sliding
+var _fold_delay := {}
+var _shake_delay := {}
+var _death := {}          # piece id -> [style, delay]
+var _death_default := 0.0
+var _busy_until := 0      # Time.get_ticks_msec() when the current animations end
+
 
 func _ready() -> void:
 	stretch = true
@@ -204,6 +222,7 @@ func _flat(col: Color, alpha := 1.0) -> StandardMaterial3D:
 func refresh() -> void:
 	if _vp == null or game == null:
 		return
+	_plan_fx()
 	_sync_pieces()
 	if game.turn_number != _last_turn:
 		if _last_turn >= 0:
@@ -246,6 +265,7 @@ func refresh() -> void:
 
 ## Pieces keep their node between refreshes so moves can slide.
 func _sync_pieces() -> void:
+	var k := Settings.anim_scale()
 	var seen := {}
 	for c in game.board:
 		var p: Dictionary = game.board[c]
@@ -256,24 +276,290 @@ func _sync_pieces() -> void:
 				entry.node.queue_free()
 			var node := PieceModels.build(p.card, p.owner, Session.accent(p.owner), p.get("token", false))
 			node.scale = Vector3.ONE * PIECE_SCALE
+			node.set_meta("owner", p.owner)
 			_vp.add_child(node)
 			entry = {"node": node, "card": p.card, "cell": c}
 			_pieces[p.id] = entry
 			PieceModels.set_wounded(node, p.wounded)
 			node.position = _piece_pos(c, p)
 			node.rotation_degrees = _piece_rot(p)
-			_fold_in(node, p.owner)
-		elif entry.cell != c or entry.get("wounded", false) != p.wounded:
-			PieceModels.set_wounded(entry.node, p.wounded)
-			var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tw.tween_property(entry.node, "position", _piece_pos(c, p), 0.28)
-			tw.tween_property(entry.node, "rotation_degrees", _piece_rot(p), 0.28)
+			if k > 0.0:
+				_fold_in(node, p.owner, _fold_delay.get(p.id, 0.0), k)
+		else:
+			if entry.get("wounded", false) != p.wounded:
+				if p.wounded and k > 0.0:
+					_shake(entry.node, _shake_delay.get(p.id, 0.0), k, true)
+				else:
+					PieceModels.set_wounded(entry.node, p.wounded)
+			elif _shake_delay.has(p.id) and k > 0.0:
+				_shake(entry.node, _shake_delay[p.id], k, false)   # hit but not hurt
+			if entry.cell != c:
+				var node: Node3D = entry.node
+				var tw := node.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+				var wait: float = _move_delay.get(p.id, 0.0)
+				var dur := maxf(T_SLIDE * k, 0.01) if k > 0.0 else 0.0
+				if dur == 0.0:
+					node.position = _piece_pos(c, p)
+					node.rotation_degrees = _piece_rot(p)
+				else:
+					tw.tween_property(node, "position", _piece_pos(c, p), dur).set_delay(wait)
+					tw.tween_property(node, "rotation_degrees", _piece_rot(p), dur).set_delay(wait)
 		entry.cell = c
 		entry.wounded = p.wounded
 	for id in _pieces.keys():
 		if not seen.has(id):
-			_pieces[id].node.queue_free()
+			var node: Node3D = _pieces[id].node
+			var cell: Vector2i = _pieces[id].cell
 			_pieces.erase(id)
+			if k <= 0.0:
+				node.queue_free()
+				continue
+			var d: Array = _death.get(id, ["tuck", _death_default])
+			if d[0] == "shatter":
+				_shatter(node, d[1], k)
+			else:
+				_tuck(node, cell, d[1], k)
+	_synced_once = true
+
+
+# ---------------------------------------------------------------- animations
+
+## Seconds until the current animations finish (the AI waits for them).
+func busy_left() -> float:
+	return maxf(0.0, (_busy_until - Time.get_ticks_msec()) / 1000.0)
+
+
+## Reads the game's new events and works out when each piece should animate, in order.
+func _plan_fx() -> void:
+	_move_delay.clear()
+	_fold_delay.clear()
+	_shake_delay.clear()
+	_death.clear()
+	_death_default = 0.0
+	if game.fx.size() < _fx_seen:
+		_fx_seen = 0      # a new game
+	var events: Array = game.fx.slice(_fx_seen)
+	_fx_seen = game.fx.size()
+	var k := Settings.anim_scale()
+	# Nothing to play when animations are off, on the first look at a game, or after a long gap.
+	if k <= 0.0 or not _synced_once or events.size() > 40:
+		return
+	var t := 0.0
+	for e in events:
+		match e.k:
+			"play":
+				var arrive := t
+				if cards:
+					cards.fly_play(e.p, e.card, screen_of(cell_pos(e.at) + Vector3(0, top_y(e.at) + 0.3, 0)), t, T_FLY * k)
+					arrive = t + T_FLY * k
+				_fold_delay[e.id] = arrive
+				t = arrive + T_FOLD * k * 0.5
+			"play_action":
+				if cards:
+					cards.fly_action(e.p, e.card, screen_of(Vector3(0, 0.6, 0)), t, T_FLY * k * 1.5)
+				t += T_FLY * k * 1.2
+			"hit":
+				var from: Vector2i = e.from
+				var shooter: bool = GameState.in_bounds(from) and from != e.at
+				if e.res == "killed":
+					if e.by >= 0 and not _move_delay.has(e.by):
+						_move_delay[e.by] = t
+					var moving := false
+					for c in game.board:
+						if game.board[c].id == e.by and c == e.at:
+							moving = true     # it slides into the square
+					if not moving and shooter:
+						_strike(from, e.at, t, k)
+						t += T_STRIKE * k
+					_death[e.id] = ["shatter", t + (T_SLIDE * k * 0.6 if moving else 0.0)]
+					t += (T_SLIDE * k if moving else T_SHATTER * k * 0.4)
+				else:
+					if shooter:
+						_strike(from, e.at, t, k)
+						t += T_STRIKE * k
+					_shake_delay[e.id] = t
+					t += T_SHAKE * k * 0.6
+					if e.by >= 0 and not _move_delay.has(e.by):
+						_move_delay[e.by] = t
+			"draw":
+				if cards:
+					cards.draw_card(e.p, t, T_TUCK * k)
+				t += 0.08 * k
+			"discard":
+				if cards:
+					cards.discard_card(e.p, e.card, t, T_TUCK * k)
+				t += 0.08 * k
+	_death_default = t
+	_busy_until = Time.get_ticks_msec() + int((t + 0.35 * k) * 1000.0)
+
+
+## A point in the 3D world as a position on screen (canvas coordinates).
+func screen_of(world: Vector3) -> Vector2:
+	if _cam == null or _vp.size.x == 0:
+		return get_global_rect().get_center()
+	var p := _cam.unproject_position(world)
+	p *= size / Vector2(_vp.size)
+	return get_global_transform() * p
+
+
+## Where a player's cards go under the board: [a point under the board, a point just past its edge].
+func under_board_path(player: int) -> Array:
+	var zs := 1.0 if player == 0 else -1.0
+	return [screen_of(Vector3(0, -0.5, zs * 1.2)), screen_of(Vector3(0, -0.2, zs * 4.4))]
+
+
+func _body_mat(owner: int) -> ShaderMaterial:
+	var body := PieceModels.WHITE_BODY if owner == 0 else PieceModels.BLACK_BODY
+	var mat := PieceModels.material(body, Session.accent(owner), 3)
+	mat.next_pass = PieceModels.outline_material(Color.BLACK if owner == 0 else Color.WHITE, false, 0.012)
+	return mat
+
+
+## Card-to-piece "fold": a ball of shifting polygons that shrinks and resolves into the piece.
+func _fold_in(node: Node3D, owner: int, delay: float, k: float) -> void:
+	node.scale = Vector3.ONE * 0.01
+	var tw := node.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(delay + T_FOLD * k * 0.55)
+	tw.tween_property(node, "scale", Vector3.ONE * PIECE_SCALE, T_FOLD * k * 0.6)
+	var cloud := Node3D.new()
+	cloud.position = node.position + Vector3(0, 0.35, 0)
+	cloud.visible = false
+	_vp.add_child(cloud)
+	var mat := _body_mat(owner)
+	for i in 14:
+		var shard := MeshInstance3D.new()
+		shard.mesh = PieceModels.frustum(3, 0.13, 0.0, 0.1)
+		shard.material_override = mat
+		var dir := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized()
+		shard.position = dir * 0.2
+		shard.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+		cloud.add_child(shard)
+		# Each facet shifts in and out while the ball turns.
+		var st := shard.create_tween().set_parallel(true)
+		st.tween_property(shard, "position", dir * 0.32, T_FOLD * k * 0.5).set_delay(delay).set_trans(Tween.TRANS_SINE)
+		st.tween_property(shard, "rotation", shard.rotation + Vector3(randf_range(-3, 3), randf_range(-3, 3), 0), T_FOLD * k).set_delay(delay)
+	var ct := cloud.create_tween()
+	ct.tween_interval(delay)
+	ct.tween_callback(func(): cloud.visible = true)
+	ct.set_parallel(true)
+	ct.tween_property(cloud, "rotation", Vector3(1.6, 3.2, 0.8), T_FOLD * k)
+	ct.tween_property(cloud, "scale", Vector3.ONE * 0.05, T_FOLD * k).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	ct.chain().tween_callback(cloud.queue_free)
+
+
+## A strike: a sharp accent-edged dart flies from the attacker to the target.
+func _strike(from: Vector2i, to: Vector2i, delay: float, k: float) -> void:
+	var a := cell_pos(from) + Vector3(0, top_y(from) + 0.45, 0)
+	var b := cell_pos(to) + Vector3(0, top_y(to) + 0.45, 0)
+	var owner: int = game.board.get(from, {}).get("owner", game.current)
+	var dart := MeshInstance3D.new()
+	dart.mesh = PieceModels.frustum(3, 0.07, 0.0, 0.42)
+	dart.material_override = _flat(Session.accent(owner))
+	dart.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dart.visible = false
+	_vp.add_child(dart)
+	dart.position = a
+	# Point the dart's tip (+y) along the flight.
+	var dir := (b - a).normalized()
+	var side := dir.cross(Vector3.UP)
+	if side.length() < 0.01:
+		side = Vector3.RIGHT
+	dart.basis = Basis(side.normalized(), dir, side.normalized().cross(dir) * -1.0).orthonormalized()
+	var tw := dart.create_tween()
+	tw.tween_interval(delay)
+	tw.tween_callback(func(): dart.visible = true)
+	tw.tween_property(dart, "position", b, maxf(T_STRIKE * k, 0.02)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(dart, "scale", Vector3(2.2, 0.1, 2.2), 0.06 * k)
+	tw.tween_callback(dart.queue_free)
+
+
+## Wounded (or hit but unhurt): a quick side-to-side shake; cracks appear on the first jolt.
+func _shake(node: Node3D, delay: float, k: float, wound: bool) -> void:
+	var tw := node.create_tween()
+	tw.tween_interval(delay)
+	if wound:
+		tw.tween_callback(PieceModels.set_wounded.bind(node, true))
+	var cam_right := _cam.global_transform.basis.x
+	var base := Vector3.ZERO
+	var amp := 0.09 if wound else 0.05
+	var step := T_SHAKE * k / 5.0
+	for i in 4:
+		var off := cam_right * amp * (1.0 if i % 2 == 0 else -1.0) * (1.0 - i * 0.2)
+		tw.tween_method(_set_shake.bind(node), base, off, step)
+		base = off
+	tw.tween_method(_set_shake.bind(node), base, Vector3.ZERO, step)
+
+
+func _set_shake(v: Vector3, node: Node3D) -> void:
+	var prev: Vector3 = node.get_meta("shake", Vector3.ZERO)
+	node.position += v - prev
+	node.set_meta("shake", v)
+
+
+## Killed by an attack: the piece bursts into polygon shards.
+func _shatter(node: Node3D, delay: float, k: float) -> void:
+	var owner: int = node.get_meta("owner", 0)
+	var at := node.position + Vector3(0, 0.3, 0)
+	var holder := Node3D.new()
+	holder.position = at
+	holder.visible = false
+	_vp.add_child(holder)
+	var mat := _body_mat(owner)
+	for i in 16:
+		var shard := MeshInstance3D.new()
+		shard.mesh = PieceModels.frustum(3, randf_range(0.06, 0.13), 0.0, 0.05)
+		shard.material_override = mat
+		shard.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+		holder.add_child(shard)
+		var dir := Vector3(randf_range(-1, 1), randf_range(0.1, 1.2), randf_range(-1, 1)).normalized()
+		var st := shard.create_tween().set_parallel(true)
+		var dur := T_SHATTER * k
+		st.tween_property(shard, "position", dir * randf_range(0.5, 0.9) + Vector3(0, -0.25, 0), dur).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		st.tween_property(shard, "rotation", shard.rotation + Vector3(randf_range(-6, 6), randf_range(-6, 6), 0), dur).set_delay(delay)
+		st.tween_property(shard, "scale", Vector3.ONE * 0.01, dur).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	var tw := holder.create_tween()
+	tw.tween_interval(delay)
+	tw.tween_callback(func(): holder.visible = true; node.queue_free())
+	tw.tween_interval(T_SHATTER * k + 0.05)
+	tw.tween_callback(holder.queue_free)
+
+
+## Died some other way: the piece flattens back into a card, flies around the nearest
+## side of the board and tucks underneath it.
+func _tuck(node: Node3D, cell: Vector2i, delay: float, k: float) -> void:
+	var owner: int = node.get_meta("owner", 0)
+	var card := Node3D.new()
+	var pts := CardFace.octagon(Vector2.ZERO, 0.62, 0.62)
+	var flat := PackedVector2Array()
+	for q in pts:
+		flat.append(q)
+	_flat_icon(card, Vector3.ZERO, flat, Color(0.36, 0.36, 0.37), 1.0, 0.04, _team(owner))
+	card.position = node.position + Vector3(0, 0.05, 0)
+	card.scale = Vector3.ONE * 0.2
+	card.visible = false
+	_vp.add_child(card)
+	# Nearest side: left, right, near (+z) or far (-z).
+	var dists := [cell.x, GameState.SIZE - 1 - cell.x, cell.y, GameState.SIZE - 1 - cell.y]
+	var side := dists.find(dists.min())
+	var out := card.position
+	var under := Vector3.ZERO
+	match side:
+		0: out = Vector3(-4.3, 0.5, card.position.z); under = Vector3(-1.5, -0.7, card.position.z)
+		1: out = Vector3(4.3, 0.5, card.position.z); under = Vector3(1.5, -0.7, card.position.z)
+		2: out = Vector3(card.position.x, 0.5, 4.3); under = Vector3(card.position.x, -0.7, 1.5)
+		_: out = Vector3(card.position.x, 0.5, -4.3); under = Vector3(card.position.x, -0.7, -1.5)
+	var tw := node.create_tween().set_parallel(true)
+	tw.tween_interval(delay)
+	tw.chain().tween_property(node, "scale", Vector3(PIECE_SCALE * 1.3, 0.02, PIECE_SCALE * 1.3), 0.1 * k)
+	tw.chain().tween_callback(func(): card.visible = true; node.queue_free())
+	var ct := card.create_tween()
+	ct.tween_interval(delay + 0.1 * k)
+	ct.tween_property(card, "scale", Vector3.ONE, 0.06 * k)
+	ct.tween_property(card, "position", card.position + Vector3(0, 0.5, 0), 0.06 * k)
+	ct.tween_property(card, "position", out, 0.14 * k).set_trans(Tween.TRANS_SINE)
+	ct.tween_property(card, "position", Vector3(out.x, -0.7, out.z), 0.07 * k)
+	ct.tween_property(card, "position", under, 0.1 * k).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	ct.tween_callback(card.queue_free)
 
 
 func _piece_pos(c: Vector2i, p: Dictionary) -> Vector3:
@@ -282,31 +568,6 @@ func _piece_pos(c: Vector2i, p: Dictionary) -> Vector3:
 
 func _piece_rot(p: Dictionary) -> Vector3:
 	return Vector3(0, 180 if p.owner == 0 else 0, 0)
-
-
-## Card-to-piece "fold": a ball of shifting polygons shrinks away as the piece grows in.
-func _fold_in(node: Node3D, owner: int) -> void:
-	node.scale = Vector3.ONE * 0.01
-	var tw := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.18)
-	tw.tween_property(node, "scale", Vector3.ONE * PIECE_SCALE, 0.32)
-	var cloud := Node3D.new()
-	cloud.position = node.position + Vector3(0, 0.35, 0)
-	_vp.add_child(cloud)
-	var body := PieceModels.WHITE_BODY if owner == 0 else PieceModels.BLACK_BODY
-	var mat := PieceModels.material(body, Session.accent(owner), 3)
-	mat.next_pass = PieceModels.outline_material(Color.BLACK if owner == 0 else Color.WHITE, false, 0.012)
-	for i in 12:
-		var shard := MeshInstance3D.new()
-		shard.mesh = PieceModels.frustum(3, 0.12, 0.0, 0.1)
-		shard.material_override = mat
-		shard.position = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized() * 0.18
-		shard.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
-		cloud.add_child(shard)
-	var ct := create_tween().set_parallel(true)
-	ct.tween_property(cloud, "rotation", Vector3(1.6, 3.2, 0.8), 0.5)
-	ct.tween_property(cloud, "scale", Vector3.ONE * 0.05, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	ct.chain().tween_callback(cloud.queue_free)
 
 
 # ---------------------------------------------------------------- highlight icons

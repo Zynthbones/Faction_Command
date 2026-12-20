@@ -10,6 +10,7 @@ const SPACING := 128.0     # card centres when there is room; cards overlap when
 
 var board: Control         # the hand centres under this
 var opp_backs: OppHand
+var hide_new := 0          # newest hand cards hidden while their draw animation flies in
 
 
 func _init() -> void:
@@ -51,6 +52,19 @@ func _process(_delta: float) -> void:
 	_layout()
 
 
+func hand_size() -> int:
+	return get_children().filter(func(c): return c is CardFace and not c.archive and not c.is_queued_for_deletion()).size()
+
+
+## Screen centre of hand card i at rest, or fallback if there is no such card.
+func slot_point(i: int, fallback: Vector2) -> Vector2:
+	_layout()
+	for c in get_children():
+		if c is CardFace and not c.archive and c.index == i and not c.is_queued_for_deletion():
+			return c.get_global_rect().get_center()
+	return fallback
+
+
 func _layout() -> void:
 	var cards := get_children().filter(func(c): return c is CardFace)
 	var n := cards.size()
@@ -61,8 +75,10 @@ func _layout() -> void:
 		centre = board.get_global_rect().get_center().x - get_global_rect().position.x
 	var room := size.x - CardFace.REST * 2.0
 	var step := SPACING if n < 2 else minf(SPACING, room / float(n - 1))
+	var in_hand := cards.filter(func(c): return not c.archive).size()
 	for i in n:
 		var f: CardFace = cards[i]
+		f.modulate.a = 0.0 if (not f.archive and f.index >= in_hand - hide_new) else 1.0
 		var x := centre + (i - (n - 1) / 2.0) * step - CardFace.REST / 2.0
 		f.position = Vector2(x, size.y - CardFace.REST - 10.0)
 		f.size = Vector2(CardFace.REST, CardFace.REST)
@@ -73,6 +89,7 @@ func _layout() -> void:
 class OppHand:
 	extends Control
 	var count := 0
+	var in_flight := 0       # cards still flying in from a draw
 	var player := 1
 	const R := 28.0
 
@@ -80,13 +97,14 @@ class OppHand:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		if count <= 0:
+		var n := count - in_flight
+		if n <= 0:
 			return
-		var step := minf(R * 1.5, (size.x - R * 2.0) / maxf(1.0, count - 1))
+		var step := minf(R * 1.5, (size.x - R * 2.0) / maxf(1.0, n - 1))
 		var fill := Board3D._team(player)
 		var edge := Board3D._team(1 - player)
-		for i in count:
-			var c := Vector2(size.x / 2.0 + (i - (count - 1) / 2.0) * step, size.y / 2.0)
+		for i in n:
+			var c := Vector2(size.x / 2.0 + (i - (n - 1) / 2.0) * step, size.y / 2.0)
 			var pts := CardFace.octagon(c, R * 2.0, R * 2.0)
 			draw_colored_polygon(pts, fill)
 			var loop := pts.duplicate()
