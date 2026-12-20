@@ -3,7 +3,7 @@
 GitHub holds everything: the game, the docs and the shared notes (`docs/project-notes.md`).
 
 ## Once, on the new account
-- [ ] Accept the repo transfer from the email GitHub sends to **Zynthbones** (it expires after 1 day).
+- [x] Repo transferred to **Zynthbones** (2026-12-20).
 - [ ] Check the repo opens at https://github.com/Zynthbones/card-board-game.
 - [ ] Under Settings > Collaborators, check **eggiro-ux** is listed. If not, add it, then accept the invite from that account.
 - [ ] In your own Claude account, connect GitHub (https://claude.ai/connect-github) as Zynthbones and allow access to this repo.

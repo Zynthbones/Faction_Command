@@ -4,14 +4,15 @@ Shared memory for any Claude, on any account or machine. Read this at the start 
 
 Rules live in `design.md`, looks in `visual-design.md`, commands in `../CLAUDE.md`. Do not repeat them here.
 
-## Working with Eric
+## Working with Jackson
+- Jackson is the game's developer (GitHub: Zynthbones). Some sessions borrow Jackson's dad Eric's Claude account and Mac. Those stay Eric's: do not rename the account or save Jackson as its user. There, touch only this game.
 - New to coding: keep answers brief, explain choices simply, and flag anything that looks off.
 - Show a plan or mockup before a big visual change.
 - Wants finished work merged to `main`.
 - Change the doc first, then the code. State each rule once.
 
 ## Setup
-- Godot 4.8, GDScript. Eric runs it on a Mac (Cmd+B to play).
+- Godot 4.8, GDScript. Played on a Mac so far (Cmd+B).
 - After adding a script with `class_name`, run `godot --headless --path . --import`.
 - Targets: iOS landscape first, then Windows, Linux and Steam. Online play grows later.
 
@@ -30,7 +31,7 @@ From 7,368 AI games with random decks. Tools: `tests/balance_run.gd`, `tests/bal
 - Ranged fixes tested: reload helped most, range 3 did little. Bombardier's edge comes from offense 3 and not being exposed to a counterattack.
 - Proposed, **not decided**: reload, softer splash, and a Bombardier change (offense 2, or skip its next attack).
 - The test-only switches for these (range3, blocked, reload, soft) are on the unmerged branch `ranged-options`.
-- Eric is partway through a unit balance pass.
+- Jackson is partway through a unit balance pass.
 
 ## Online multiplayer plan
 - Player-hosted, peer to peer: ENet plus netfox.noray, with join codes.

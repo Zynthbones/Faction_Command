@@ -4,7 +4,7 @@ A card game like Magic: The Gathering, but units fight on a chess-like grid boar
 
 ## Who and how
 - Start by reading `docs/project-notes.md`: shared memory across Claude accounts and machines. Save lasting decisions there, not only in Claude memory.
-- Built by a friend of the account owner, mostly by vibe coding. Explain choices briefly and flag anything that looks off.
+- Built by Jackson, mostly by vibe coding. Explain choices briefly and flag anything that looks off.
 - Rules live in `docs/design.md`, looks in `docs/visual-design.md`. Change the doc first, then the code.
 
 ## Architecture
