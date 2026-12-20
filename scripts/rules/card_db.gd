@@ -73,7 +73,7 @@ const EDGE_MIDS := [[0, 2], [0, -2], [2, 0], [-2, 0]]
 static func _build() -> void:
 	# ---------------- Units ----------------
 	_unit("mercenary", "Mercenary", 2, 3,
-		"Ability - Sky Charge: move 4 tiles in any cardinal direction, jumping any pieces.\nPassive - Love of the Game: on kill within 2 spaces, do not move. On kill while wounded, this unit loses wounded.",
+		"Ability - Sky Charge: move 4 tiles in any direction, including diagonals, jumping any pieces.\nPassive - Love of the Game: on kill within 2 spaces, do not move. On kill while wounded, this unit loses wounded.",
 		_pat([_p("m","j",ORTHO), _p("m","j",[[2,2],[2,-2],[-2,2],[-2,-2]]), _p("a","s",DIAG)]),
 		[["ability", "sky_charge", "Sky Charge"], ["passive", "love_of_the_game", "Love of the Game"]])
 	_unit("bulwark", "Bulwark", 4, 1,
@@ -85,7 +85,7 @@ static func _build() -> void:
 		_pat([_p("a","j",DIAG), _p("b","j",[[0,1],[0,-1]]), _p("b","s",[[1,0],[-1,0]])]),
 		[["ability", "forward_march", "Forward March!"]])
 	_unit("demon", "Demon", 2, 3,
-		"Ability - Hellish Scream: pick a cardinal direction. The first unit or building along that direction takes an attack at 1 offense. This does not move this unit.",
+		"Ability - Hellish Scream: pick a direction, including diagonals. The first unit or building along that direction takes an attack at 1 offense. This does not move this unit.",
 		_pat([_p("a","j",KING), _p("m","j",KNIGHT)]),
 		[["ability", "hellish_scream", "Hellish Scream"]])
 	_unit("archivist", "Archivist", 2, 1,
@@ -117,7 +117,7 @@ static func _build() -> void:
 		_pat([_p("a","s",[[-1,1],[1,1],[0,-1]]), _p("m","s",[[0,1],[-1,-1],[1,-1]])]),
 		[["active", "practical_joke", "Practical Joke"]])
 	_unit("broodlord", "Broodlord", 2, 3,
-		"Ability - Go, My Creatures: create two bugs in spaces adjacent to this unit.",
+		"Ability - Go, My Creatures: create a bug in an adjacent space, then move or attack with every bug adjacent to this unit.",
 		_pat([_p("m","j",KNIGHT), _p("a","j",ORTHO)]),
 		[["ability", "go_my_creatures", "Go, My Creatures"]])
 	_unit("hero", "Hero", 2, 2,
@@ -125,11 +125,11 @@ static func _build() -> void:
 		_pat([_p("m","j",[[2,0],[-2,0],[0,2],[0,-2],[2,2],[2,-2],[-2,2],[-2,-2]]), _p("a","s",[[0,1],[1,0],[-1,0]])]),
 		[["ability", "sweeping_attack", "Sweeping Attack"], ["passive", "save_the_day", "Save the Day"]])
 	_unit("machine", "Machine", 3, 1,
-		"Ability - Charge Gun: pick a cardinal direction. At the end of your opponent's next turn, the first unit or building in that direction takes an attack at 4 offense.",
+		"Ability - Charge Gun: pick a direction, including diagonals. At the end of your opponent's next turn, the first unit or building in that direction takes an attack at 4 offense.",
 		_pat([_p("b","s",KING)]),
 		[["ability", "charge_gun", "Charge Gun"]])
 	_unit("aviator", "Aviator", 1, 1,
-		"Ability - Bombing Run: use while on an edge of the board. Move in a cardinal direction until stopped by a board edge, jumping pieces. Any hostile piece moved over is attacked at 1 offense. This attack does not move this unit.",
+		"Ability - Bombing Run: use while on an edge of the board. Move in a direction, including diagonals until stopped by a board edge, jumping pieces. Any hostile piece moved over is attacked at 1 offense. This attack does not move this unit.",
 		_pat([_p("m","j",[[2,2],[0,2],[-2,2],[2,0],[-2,0],[2,-2],[0,-2],[-2,-2]]), _p("b","j",DIAG)]),
 		[["ability", "bombing_run", "Bombing Run"]])
 	_unit("iterator", "Iterator", 1, 2,
@@ -176,7 +176,7 @@ static func _build() -> void:
 	_building("bricks_roads", "Bricks and Roads", "Ignores the first attack made against it each turn. When a friendly unit moves into a space adjacent to this building, it may move one space in any direction.", [["passive", "bricks", "Bricks and Roads"]])
 	_building("library", "Library", "Active: draw a card and place it face up in your archive. Archive cards may be played as though in your hand, but cannot be discarded. With no libraries on the board, you cannot play from your archive.", [["active", "library", "Library"]])
 	_building("canon", "Canon", "Ability - Fire!: choose a space in front of this building. That space and every orthogonally adjacent space take an attack at 2 offense.", [["ability", "fire_canon", "Fire!"]])
-	_building("ballista", "Ballista", "Ability - Loose!: pick a cardinal direction. The first enemy unit or building along that direction takes an attack at 3 offense.", [["ability", "loose", "Loose!"]])
+	_building("ballista", "Ballista", "Ability - Loose!: pick a direction, including diagonals. The first enemy unit or building along that direction takes an attack at 3 offense.", [["ability", "loose", "Loose!"]])
 	_building("camp", "Camp", "Active: any wounded friendly unit adjacent to this building Heals. Spaces adjacent to this building are resource spaces for friendly units.", [["active", "camp_heal", "Camp"], ["passive", "camp_resource", "Supply"]])
 	_building("mine", "Mine", "Active: place the bottom 3 cards of your discard pile on the bottom of your deck.", [["active", "mine", "Mine"]])
 	_building("nest", "Nest", "Ability - Spawning: create 2 bugs in spaces adjacent to this building.", [["ability", "spawning", "Spawning"]])
@@ -187,7 +187,7 @@ static func _build() -> void:
 	_building("fire", "Fire", "Active: choose one: create one fire in a space adjacent to this building, or 1 target unit adjacent to this building is attacked at 1 offense. Only once per activation, however many fires you control.", [["active", "fire", "Fire"]])
 	_building("stronghold", "Stronghold", "Ignores attacks of 1 or 2 offense. Adjacent friendly units have +1 defense.", [["passive", "stronghold", "Stronghold"]])
 	_building("ammo", "Ammo Stockpile", "Attacks made by a friendly unit or building within one space of this building have +1 offense. When destroyed, every adjacent unit or building takes an attack at 3 offense.", [["passive", "ammo", "Ammo Stockpile"]])
-	_building("dark_altar", "Dark Altar", "At the start of your turn, you may kill a friendly unit adjacent to this building. When a unit adjacent to this building dies, draw a card.", [["passive", "dark_altar", "Dark Altar"]])
+	_building("dark_altar", "Dark Altar", "Active: you may kill a friendly unit adjacent to this building. When a unit adjacent to this building dies, draw a card.", [["active", "dark_altar", "Sacrifice"], ["passive", "dark_altar_draw", "Dark Altar"]])
 	_building("observatory", "Observatory", "Counts as a library for playing cards from the archive. Whenever an action card is played, put a card in your archive from your deck.", [["passive", "observatory", "Observatory"]])
 
 	# ---------------- Actions ----------------
@@ -196,7 +196,7 @@ static func _build() -> void:
 	_action("heal", "Heal", "Up to 3 target wounded units are Healed.")
 	_action("swap", "Swap", "Target up to three units. You may swap their positions as you choose.")
 	_action("mugging", "Mugging", "Play only in a turn in which a unit has been destroyed. Opponent discards a card, and you draw two cards.")
-	_action("slide", "Slide", "Up to 3 target units all move as far as possible in one cardinal direction, stopping at a unit, building or board edge.")
+	_action("slide", "Slide", "Up to 3 target units all move as far as possible in one direction, including diagonals, stopping at a unit, building or board edge.")
 	_action("transform", "Transform", "Return target friendly building or unit to your hand, and replace it with another card of the same type.")
 	_action("explode", "Explode", "Target friendly unit dies. Choose 1: every diagonally adjacent, or every orthogonally adjacent, unit or building takes an attack at 3 offense.")
 	_action("arson", "Arson", "Play only in a turn in which a building has been destroyed. Draw a card and create a fire in the destroyed building's space, or as close as possible.")

@@ -26,6 +26,7 @@ var phase: Phase = Phase.SETUP
 var current: int = 0                # 0 = player 1 (bottom), 1 = player 2 (top)
 var actions_left: int = 0
 var discards_this_turn: int = 0
+var discard_bonus: int = 0          # unspent actions gained by discarding (these cannot draw)
 var winner: int = -1
 var turn_number: int = 0
 var setup_placed: Array[int] = [0, 0]
@@ -138,6 +139,7 @@ func clone() -> GameState:
 	g.current = current
 	g.actions_left = actions_left
 	g.discards_this_turn = discards_this_turn
+	g.discard_bonus = discard_bonus
 	g.winner = winner
 	g.turn_number = turn_number
 	g.setup_placed = setup_placed.duplicate()
@@ -370,6 +372,16 @@ func do_attack(from: Vector2i, target: Vector2i) -> bool:
 	var bombard: bool = attacker.card == "bombardier"
 	if not legal_attacks(from).has(target) and not (bombard and legal_attacks(from, true).has(target)):
 		return false
+	_perform_attack(from, target)
+	_spend_action()
+	return true
+
+
+## The attack itself, with no action cost (also used by Broodlord's bugs).
+func _perform_attack(from: Vector2i, target: Vector2i) -> void:
+	var attacker: Dictionary = board[from]
+	var card := card_of(attacker)
+	var bombard: bool = attacker.card == "bombardier"
 	var off: int = card.off + _ammo_bonus(from, attacker.owner)
 	var killer := {"cell": from, "owner": attacker.owner, "card": attacker.card, "id": attacker.id}
 	if bombard:
@@ -379,12 +391,10 @@ func do_attack(from: Vector2i, target: Vector2i) -> bool:
 		for n in _neighbors(target, ORTHO_DIRS):
 			if n != from and _is_unit(piece_at(n)):
 				_attack(off, n, card.name, killer)
-		_spend_action()
-		return true
+		return
 	var result := _attack(off, target, card.name, killer)
 	if not board.has(from) or board[from].id != attacker.id:
-		_spend_action()
-		return true
+		return
 	if result == "killed":
 		if attacker.card == "templar":
 			actions_left += 1
@@ -408,16 +418,36 @@ func do_attack(from: Vector2i, target: Vector2i) -> bool:
 		var to := _closest_empty_toward(from, target)
 		if to != from:
 			_move_piece(from, to, false)
-	_spend_action()
-	return true
 
 
 func do_draw() -> bool:
-	if not can_act():
+	if not can_draw():
 		return false
-	_log("P%d draws a card as an action." % (current + 1))
+	var held := _anchors(current).size()
+	var n := 2 if held >= 1 else 1
+	_log("P%d draws %d card(s) as an action." % [current + 1, n])
 	if not _draw(current):
 		return true
+	if n == 2 and not decks[current].is_empty():
+		_draw(current)
+	if held >= 2 and not discards[current].is_empty():
+		pending.append({"kind": "reclaim", "player": current, "src": Vector2i(-1, -1), "card": "",
+			"picks": [], "data": {}, "optional": false})
+	actions_left -= 1
+	_pump()
+	return true
+
+
+## Put the two bottom cards of your discard pile into your deck, then shuffle (costs an action).
+func do_recycle() -> bool:
+	if not can_recycle():
+		return false
+	var moved := 0
+	while moved < 2 and not discards[current].is_empty():
+		decks[current].append(discards[current].pop_front())
+		moved += 1
+	_shuffle(decks[current])
+	_log("P%d shuffles %d card(s) from the discard pile into the deck." % [current + 1, moved])
 	_spend_action()
 	return true
 
@@ -437,7 +467,7 @@ func do_play(index: int, cell: Vector2i = Vector2i(-1, -1), from_archive := fals
 		if not action_playable(id, current):
 			return false
 		src.remove_at(index)
-		actions_left -= 1
+		_use_action()
 		_log("P%d plays %s." % [current + 1, card.name])
 		pending.append({"kind": "act_" + id, "player": current, "src": Vector2i(-1, -1), "card": id,
 			"picks": [], "data": {"card_id": id, "from_archive": from_archive}, "optional": false, "refund": true})
@@ -450,6 +480,9 @@ func do_play(index: int, cell: Vector2i = Vector2i(-1, -1), from_archive := fals
 		_place(id, current, cell)
 		_log("P%d plays %s on %s." % [current + 1, card.name, cell_name(cell)])
 		_on_played(cell)
+		if card.type == "unit" and not hands[current].is_empty():
+			pending.append({"kind": "mug_discard", "player": current, "src": cell, "card": id,
+				"picks": [], "data": {"prompt": "Discard a card for playing a unit."}, "optional": false})
 	_spend_action()
 	return true
 
@@ -464,6 +497,7 @@ func do_discard_for_action(hand_index: int) -> bool:
 	hands[current].remove_at(hand_index)
 	discards_this_turn += 1
 	actions_left += 1
+	discard_bonus += 1
 	_log("P%d discards %s for an extra action." % [current + 1, CardDB.get_card(id).name])
 	_discard(current, id)
 	_pump()
@@ -480,7 +514,7 @@ func do_ability(c: Vector2i, effect_id: String) -> bool:
 			ok = true
 	if not ok:
 		return false
-	actions_left -= 1
+	_use_action()
 	_log("P%d uses %s." % [current + 1, _effect_name(board[c].card, effect_id)])
 	pending.append({"kind": effect_id, "player": current, "src": c, "card": board[c].card,
 		"picks": [], "data": {}, "optional": false, "refund": true})
@@ -492,7 +526,7 @@ func do_ability(c: Vector2i, effect_id: String) -> bool:
 func do_activate() -> bool:
 	if not can_act() or not has_actives(current):
 		return false
-	actions_left -= 1
+	_use_action()
 	_log("P%d activates all Active effects." % (current + 1))
 	var fire_done := false
 	var cells := board.keys()
@@ -507,7 +541,7 @@ func do_activate() -> bool:
 					continue
 				fire_done = true
 			pending.append({"kind": e[1], "player": current, "src": c, "card": p.card,
-				"picks": [], "data": {}, "optional": false})   # actives are not optional (only "may" effects are)
+				"picks": [], "data": {}, "optional": e[1] == "dark_altar"})   # only "may" effects can be skipped
 	_pump()
 	return true
 
@@ -624,7 +658,7 @@ func _request(e: Dictionary) -> Dictionary:
 		"sky_charge":
 			if picks.size() >= 1: return {}
 			var opts := []
-			for d in ORTHO_DIRS:
+			for d in ALL_DIRS:   # "cardinal" includes diagonals (confirmed 2026-12-20)
 				var t: Vector2i = src + d * 4
 				if in_bounds(t) and not board.has(t):
 					opts.append(t)
@@ -660,7 +694,10 @@ func _request(e: Dictionary) -> Dictionary:
 				if board[c].owner == me and _is_unit(board[c]) and board[c].wounded and _dist(c, src) <= 2 and not picks.has(c):
 					opts.append(c)
 			return _cell_req("Pick up to 3 wounded friendly units within 2 squares to heal.", opts, true)
-		"go_my_creatures", "spawning":
+		"go_my_creatures":
+			if picks.size() >= 1: return {}
+			return _cell_req("Pick a square for the new bug.", _empty_neighbors(src))
+		"spawning":
 			if picks.size() >= 2: return {}
 			var opts := _empty_neighbors(src).filter(func(c): return not picks.has(c))
 			if opts.is_empty() and not picks.is_empty(): return {}
@@ -671,12 +708,12 @@ func _request(e: Dictionary) -> Dictionary:
 			return _cell_req("Pick up to 3 targets next to the Hero (attacks at 1), then Done.", opts, true)
 		"charge_gun":
 			if picks.size() >= 1: return {}
-			return _cell_req("Pick a direction (tap the square next to the Machine).", _neighbors(src, ORTHO_DIRS))
+			return _cell_req("Pick a direction (tap the square next to the Machine).", _neighbors(src, ALL_DIRS))
 		"bombing_run":
 			if picks.size() >= 1: return {}
 			var opts := []
 			if src.x == 0 or src.y == 0 or src.x == SIZE - 1 or src.y == SIZE - 1:
-				for d in ORTHO_DIRS:
+				for d in ALL_DIRS:
 					var land := _bombing_landing(src, d)
 					if land != src:
 						opts.append(land)
@@ -756,9 +793,17 @@ func _request(e: Dictionary) -> Dictionary:
 			if picks.size() >= 1: return {}
 			var opts := board.keys().filter(func(c): return board[c].owner == me and _is_unit(board[c]) and board[c].wounded and not _cursed_adjacent(c))
 			return _cell_req("Temple: pick a wounded friendly unit to heal.", opts)
+		"reclaim":
+			if picks.size() >= 1: return {}
+			return _opt_req("Two resource spaces: pick a discarded card to put back into your deck.", discards[me].map(func(id): return CardDB.get_card(id).name))
+		"brood_command":
+			if picks.size() >= 1: return {}
+			var b := cell_of_piece(e.data.bug_id)
+			if not in_bounds(b): return _cell_req("", [])
+			return _cell_req("Bug on %s: pick where it moves or attacks." % cell_name(b), legal_moves(b) + legal_attacks(b))
 		"mug_discard":
 			if picks.size() >= 1: return {}
-			return _opt_req("Mugging: pick a card to discard.", hands[me].map(func(id): return CardDB.get_card(id).name))
+			return _opt_req(e.data.get("prompt", "Mugging: pick a card to discard."), hands[me].map(func(id): return CardDB.get_card(id).name))
 		"guild_hall":
 			if picks.size() >= 1: return {}
 			var opts := ["Draw a card"]
@@ -823,7 +868,18 @@ func _resolve_effect(e: Dictionary) -> void:
 		"soothing_snowfall":
 			for c in picks:
 				_heal(c)
-		"go_my_creatures", "spawning":
+		"go_my_creatures":
+			_place("bug", me, picks[0], true)
+			_log("Broodlord creates a bug, and its adjacent bugs act.")
+			var cmds := []
+			for n in _neighbors(src):
+				var q := piece_at(n)
+				if not q.is_empty() and q.owner == me and q.card == "bug":
+					cmds.append({"kind": "brood_command", "player": me, "src": src, "card": "broodlord",
+						"picks": [], "data": {"bug_id": q.id}, "optional": false})
+			for i in range(cmds.size() - 1, -1, -1):
+				pending.push_front(cmds[i])
+		"spawning":
 			for c in picks:
 				if not board.has(c):
 					_place("bug", me, c, true)
@@ -931,6 +987,19 @@ func _resolve_effect(e: Dictionary) -> void:
 			_kill(picks[0], {"cell": src, "owner": me, "card": "dark_altar", "id": -1})
 		"temple":
 			_heal(picks[0])
+		"reclaim":
+			var id: String = discards[me][picks[0]]
+			discards[me].remove_at(picks[0])
+			decks[me].append(id)
+			_shuffle(decks[me])
+			_log("P%d shuffles %s back into the deck." % [me + 1, CardDB.get_card(id).name])
+		"brood_command":
+			var b := cell_of_piece(e.data.bug_id)
+			if in_bounds(b):
+				if legal_attacks(b).has(picks[0]):
+					_perform_attack(b, picks[0])
+				elif legal_moves(b).has(picks[0]):
+					_move_piece(b, picks[0], true)
 		"mug_discard":
 			var id: String = hands[me][picks[0]]
 			hands[me].remove_at(picks[0])
@@ -1053,7 +1122,7 @@ func _action_request(e: Dictionary) -> Dictionary:
 				if not (opts.is_empty() and not cells.is_empty()):
 					return _cell_req("Slide: pick up to 3 units, then Done.", opts, not cells.is_empty())
 			if picks.size() > cells.size(): return {}
-			return _opt_req("Slide them which way?", ["Up", "Down", "Left", "Right"])
+			return _opt_req("Slide them which way?", ["Up", "Down", "Left", "Right", "Up-left", "Up-right", "Down-left", "Down-right"])
 		"act_transform":
 			if picks.size() == 0:
 				var opts := board.keys().filter(func(c):
@@ -1147,7 +1216,7 @@ func _resolve_action(e: Dictionary) -> void:
 			_draw(me)
 		"act_slide":
 			var cells := _cells_in(picks)
-			var d: Vector2i = [Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0)][picks[picks.size() - 1]]
+			var d: Vector2i = [Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1)][picks[picks.size() - 1]]
 			cells.sort_custom(func(a, b): return (a.x * d.x + a.y * d.y) > (b.x * d.x + b.y * d.y))
 			for c in cells:
 				if not board.has(c): continue
@@ -1235,7 +1304,7 @@ func _all_cells() -> Array:
 ## First piece in each cardinal direction (owner -1: any piece; else the first piece of that owner).
 func _first_in_lines(src: Vector2i, owner: int) -> Array:
 	var out := []
-	for d in ORTHO_DIRS:
+	for d in ALL_DIRS:
 		var c: Vector2i = src + d
 		while in_bounds(c):
 			if board.has(c) and (owner < 0 or board[c].owner == owner):
@@ -1390,9 +1459,12 @@ func _move_piece(from: Vector2i, to: Vector2i, own_move: bool) -> void:
 				if in_bounds(dest) and not board.has(dest):
 					pushable.append(n)
 					push_dir[n] = n - pc
+		for n in pushable:
+			var dest: Vector2i = n + push_dir[n]
+			if board.has(n) and in_bounds(dest) and not board.has(dest):
+				_move_piece(n, dest, false)
 		if not pushable.is_empty():
-			pending.append({"kind": "making_waves", "player": piece.owner, "src": to, "card": "mariner",
-				"picks": [], "data": {"pushable": pushable, "push_dir": push_dir}, "optional": false})
+			_log("Mariner's waves push %d unit(s)." % pushable.size())
 	if _is_unit(piece) and own_move and _adjacent_has(to, "bricks_roads", piece.owner):
 		pending.append({"kind": "bricks_step", "player": piece.owner, "src": to, "card": "bricks_roads",
 			"picks": [], "data": {"unit_id": piece.id}, "optional": true})
@@ -1519,8 +1591,24 @@ func _draw(player: int) -> bool:
 
 
 func _spend_action() -> void:
-	actions_left -= 1
+	_use_action()
 	_pump()
+
+
+## Spend one action on anything but drawing. Actions gained by discarding are used up first.
+func _use_action() -> void:
+	actions_left -= 1
+	discard_bonus = maxi(0, discard_bonus - 1)
+
+
+## Drawing needs an action that did not come from discarding.
+func can_draw() -> bool:
+	return can_act() and actions_left > discard_bonus
+
+
+## Recycle needs at least one card in the discard pile.
+func can_recycle() -> bool:
+	return can_act() and not discards[current].is_empty()
 
 
 func _next_turn() -> void:
@@ -1558,11 +1646,7 @@ func _start_turn() -> void:
 		if board[c].get("shield_by", -1) == current:
 			board[c].erase("shield_by")
 	_log("--- Turn %d: Player %d ---" % [turn_number, current + 1])
-	if turn_number > 1 and not _draw(current):
-		return
-	for c in board:
-		if board[c].owner == current and board[c].card == "dark_altar":
-			pending.append({"kind": "dark_altar", "player": current, "src": c, "card": "dark_altar", "picks": [], "data": {}, "optional": true})
+	discard_bonus = 0
 
 
 func _check_win() -> void:

@@ -372,16 +372,15 @@ func test_effects() -> void:
 	g = board_game()
 	g._place("mariner", 0, V(0, 0)); g._place("saint", 1, V(1, 2)); g._place("templar", 1, V(6, 6))
 	g.do_move(V(0, 0), V(0, 4))
-	check(g.current_request().get("title", "").contains("Making Waves"), "making waves asks")
-	g.answer_cell(V(1, 2)); g.finish()
-	check(g.piece_at(V(2, 2)).get("card", "") == "saint", "making waves pushes away")
+	check(g.piece_at(V(2, 2)).get("card", "") == "saint", "making waves pushes every adjacent unit")
 
 	# Dark Altar sacrifice draws for its owner; Temple heals on discard; Farm draws.
 	g = board_game()
 	g._place("dark_altar", 0, V(3, 3)); g._place("saint", 0, V(3, 4)); g._place("templar", 0, V(0, 0)); g._place("templar", 1, V(6, 6))
-	g.current = 1; g.actions_left = 1
-	g.end_turn()
+	g.actions_left = 2
 	var hand_before: int = g.hands[0].size()
+	g.do_activate()
+	check(g.current_request().get("can_skip", false), "dark altar is optional (may)")
 	g.answer_cell(V(3, 4))
 	check(not g.board.has(V(3, 4)) and g.hands[0].size() == hand_before + 1, "dark altar sacrifice draws")
 	g = board_game()
@@ -488,9 +487,41 @@ func test_landing() -> void:
 	g._place("demon", 0, V(3, 3)); g._place("bulwark", 1, V(3, 4)); g._place("templar", 1, V(6, 6))
 	g.do_attack(V(3, 3), V(3, 4))
 	check(g.piece_at(V(3, 3)).card == "demon", "adjacent attacker does not move")
-	# Mariner's Making Waves cannot be skipped.
+	# Turn rules (2026-12-20).
 	g = board_game()
-	g._place("mariner", 0, V(3, 1)); g._place("templar", 1, V(2, 2)); g._place("templar", 1, V(6, 6))
-	g.do_move(V(3, 1), V(3, 4))
+	g._place("templar", 0, V(1, 1)); g._place("templar", 1, V(6, 6))   # B2 is a resource space
+	g.actions_left = 1
+	var h: int = g.hands[0].size()
+	g.do_discard_for_action(0)
+	check(g.actions_left == 2 and g.can_draw(), "base action can still draw")
+	g.do_draw()
+	check(g.hands[0].size() == h - 1 + 2, "draw two with a resource space")
+	check(not g.can_draw() and g.can_act(), "discard action cannot draw")
+	g = board_game()
+	g._place("templar", 0, V(0, 0)); g._place("templar", 1, V(6, 6))
+	g.discards[0] = ["smite", "heal", "quake"]
+	var deck_n: int = g.decks[0].size()
+	g.do_recycle()
+	check(g.discards[0] == ["quake"] and g.decks[0].size() == deck_n + 2, "recycle moves bottom two discards")
+	g = board_game()
+	g._place("templar", 0, V(1, 1)); g._place("templar", 1, V(6, 6))
+	g.hands[0] = ["bulwark", "smite"]
+	g.do_play(0, V(1, 2))
+	check(g.current_request().get("kind", "") == "option", "playing a unit asks for a discard")
+	g.answer_option(0)
+	check(g.hands[0].is_empty() and g.discards[0].has("smite"), "unit play discards")
+	# Directions include diagonals.
+	g = board_game()
+	g._place("demon", 0, V(1, 1)); g._place("saint", 1, V(4, 4)); g._place("templar", 1, V(6, 0))
+	check(g._first_in_lines(V(1, 1), -1).has(V(4, 4)), "scream reaches diagonally")
+	# Broodlord: one bug, then adjacent bugs act.
+	g = board_game()
+	g._place("broodlord", 0, V(3, 3)); g._place("bug", 0, V(2, 3), true); g._place("templar", 1, V(6, 6))
+	g.actions_left = 1
+	g.do_ability(V(3, 3), "go_my_creatures")
+	g.answer_cell(V(4, 3))
 	var req := g.current_request()
-	check(not req.is_empty() and not req.can_skip and not req.can_finish, "making waves has no opt-out")
+	check(req.get("prompt", "").begins_with("Bug on"), "broodlord commands bugs")
+	g.answer_cell(req.options[0])
+	req = g.current_request()
+	check(req.get("prompt", "").begins_with("Bug on"), "second bug acts")

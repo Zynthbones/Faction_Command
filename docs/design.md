@@ -18,15 +18,16 @@ Each unit has a 5x5 pattern centred on itself. "Forward" is toward the opponent,
 - An arrow is a slide: any distance in that direction, stopped by the first piece. A slide can attack that first piece if it is an enemy.
 
 ## Turn structure
-1. Draw a card. If you cannot draw, you lose.
-2. Take 1 action. Discard up to 2 cards from hand for 1 extra action each.
-3. The turn ends when you are out of actions (or you press End turn).
+(Updated 2026-12-20: there is no draw at the start of the turn.)
+1. Take 1 action. Discard up to 2 cards from hand for 1 extra action each. Actions gained by discarding cannot be used to draw.
+2. The turn ends when you are out of actions (or you press End turn).
 
 An action can:
 - move a unit
 - attack with a unit
-- draw a card
-- play a card
+- draw a card, or two if you have a unit on a resource space. Then, if you control two resource spaces, pick a card from your discard pile and shuffle it into your deck
+- play a card; after playing a unit, discard a card from your hand
+- put the two bottom cards of your discard pile into your deck, then shuffle
 - **activate**: trigger every "Active" effect on all your units and buildings at once
 - use one unit's or building's **ability** (each ability costs its own action)
 
@@ -110,7 +111,7 @@ Buildings
 3. "As close as possible" after a non-kill (updated 2026-12-20): an attacker already adjacent to the target does not move. Otherwise it moves to the empty square nearest the target, choosing first from squares it passed through (line attacks), then squares it could attack, then squares it could move to. Ties go to the square nearest where it started.
 4. There is an End turn button to give up leftover actions.
 5. Setup allows 1 to 3 cards (the doc says "may play any 3"). Action cards cannot be placed in setup.
-6. Turn 1 (the first player's first turn) has no draw.
+6. Replaced 2026-12-20: there is no start-of-turn draw at all.
 7. Buildings have no defense in the doc, so how they are destroyed is open.
 
 ## Action cards (built 2026-12-20): my readings, please correct
@@ -129,6 +130,16 @@ Buildings
 - Buildings that say "Action -" (Canon, Ballista, Nest) are abilities.
 - Buildings have no defense unless their text says otherwise.
 - Only effects that say "may" can be skipped (Shadow Rebirth, Warband, Bricks and Roads, Dark Altar, Swap). "Up to" effects can stop early with Done. Making Waves must push at least one unit when any can be pushed.
+
+## Readings for the 2026-12-20 update (please correct)
+- "Cardinal direction" includes diagonals everywhere it appears: Sky Charge, Hellish Scream, Charge Gun, Bombing Run, Loose! and Slide.
+- Making Waves pushes every adjacent unit it can, no choice.
+- Drawing two: if your deck runs out after the first card, you just get one (you only lose when you cannot draw the first).
+- Control two resource spaces: the reclaimed card is your pick from the discard pile, and the deck is shuffled after.
+- Discard actions: when you discard for actions, any non-draw action uses those up first, so your normal action stays free for drawing.
+- Discard after playing a unit: skipped if your hand is empty. It counts as a discard for Temple, but not toward the 2-per-turn limit and gives no action.
+- Broodlord: if no adjacent square is free, the ability cannot be used. Each adjacent bug must move or attack, one at a time, in board order.
+- Dark Altar: now an Active, and can be skipped ("may").
 
 ## Open questions
 - Balance pass after the basics are playable.

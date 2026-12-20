@@ -40,6 +40,7 @@ static func apply(g: GameState, cmd: Dictionary) -> bool:
 		"play": return g.do_play(cmd.i, cmd.c, cmd.get("arch", false))
 		"activate": return g.do_activate()
 		"draw": return g.do_draw()
+		"recycle": return g.do_recycle()
 		"discard": return g.do_discard_for_action(cmd.i)
 		"end":
 			g.end_turn()
@@ -151,8 +152,10 @@ static func _candidates(g: GameState, me: int) -> Array:
 					out.append({"t": "play", "i": i, "c": c, "arch": true})
 	if g.has_actives(me):
 		out.append({"t": "activate"})
-	if g.decks[me].size() > 2:
+	if g.can_draw() and g.decks[me].size() > 2:
 		out.append({"t": "draw"})
+	if g.can_recycle():
+		out.append({"t": "recycle"})
 	return out
 
 

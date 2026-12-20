@@ -18,6 +18,7 @@ var btn_cancel: Button
 
 var btn_done: Button
 var btn_draw: Button
+var btn_recycle: Button
 var btn_activate: Button
 var ability_box: VBoxContainer
 var btn_bombard: Button
@@ -162,7 +163,8 @@ func _build_ui() -> void:
 	right.add_child(ability_box)
 	btn_bombard = _button(right, "Shell an empty square", func(): bombard_mode = not bombard_mode; _refresh())
 	btn_activate = _button(right, "Activate all Actives (1 action)", func(): game.do_activate(); _after_action())
-	btn_draw = _button(right, "Draw a card (1 action)", func(): game.do_draw(); _after_action())
+	btn_draw = _button(right, "Draw (1 action)", func(): game.do_draw(); _after_action())
+	btn_recycle = _button(right, "Shuffle 2 discards into deck (1 action)", func(): game.do_recycle(); _after_action())
 	btn_discard = _button(right, "Discard selected (+1 action)", _on_discard)
 	btn_play_action = _button(right, "Play selected action", _on_play_action)
 	btn_end = _button(right, "End turn", func(): game.end_turn(); _after_action())
@@ -398,9 +400,13 @@ func _refresh() -> void:
 		choosing = true   # hides the action buttons below while the AI plays
 	btn_done.visible = setup and not choosing
 	btn_done.disabled = game.setup_placed[cur] == 0
-	for b in [btn_draw, btn_end, btn_discard, btn_play_action, btn_activate]:
+	for b in [btn_draw, btn_recycle, btn_end, btn_discard, btn_play_action, btn_activate]:
 		b.visible = playing and not choosing
-	btn_draw.disabled = not can_act
+	btn_draw.disabled = not game.can_draw()
+	btn_draw.text = "Draw %d (1 action)" % (2 if not game._anchors(cur).is_empty() else 1)
+	if can_act and not game.can_draw():
+		btn_draw.text = "Draw (not with discard actions)"
+	btn_recycle.disabled = not game.can_recycle()
 	btn_activate.disabled = not can_act or not game.has_actives(cur)
 	btn_discard.disabled = selected_hand < 0 or game.discards_this_turn >= GameState.MAX_DISCARDS_PER_TURN
 	btn_play_action.disabled = not can_act or sel_card.is_empty() or sel_card.type != "action"
