@@ -53,7 +53,10 @@ Buildings (lower and squarer): Bricks and Roads (stacked bricks), Library (stand
 - Hovering a piece projects small 3D icons over the board showing its moves and attacks. Slide moves are arrows: lines ending in a hexagon. Arrows or squares that are both move and attack get a six-point star.
 
 ## Cards
-- Hand cards show a small flat icon of the piece: its silhouette as an edge line in the owner's colour with a semi-transparent opposite-colour inside. Action cards share one action icon for now.
+- Hand cards are regular octagons grouped (overlapping when crowded) under the board, each with the piece icon and title. The icon is the piece's silhouette as an edge line in the owner's colour with a semi-transparent opposite-colour inside. Action cards share one action icon for now.
+- Hovering a card pops it up out of the hand, slides it a little toward the centre, and stretches it into a tall octagon (more height than width) with the icon the same size, adding offense and defense. It drops back when the pointer leaves. The selected card has a thick accent edge.
+- The opponent's hand shows as face-down octagons in their colour above the board: the right count, never which cards.
+- UI buttons shrink a little while pressed.
 - Selecting a card shows its piece slowly turning beside the description.
 
 ## Input

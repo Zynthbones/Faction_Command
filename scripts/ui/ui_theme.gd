@@ -36,3 +36,26 @@ static func make(accent := Color("00f0ff")) -> Theme:
 	t.set_color("font_color", "Label", SOFT_WHITE)
 	t.set_color("default_color", "RichTextLabel", Color(0.8, 0.8, 0.8))
 	return t
+
+
+## Buttons shrink a little while held down. Call once per screen; it hooks every Button
+## added to the tree from then on.
+static func add_press_feedback(tree: SceneTree) -> void:
+	if not tree.node_added.is_connected(_on_node_added):
+		tree.node_added.connect(_on_node_added)
+
+
+static func _on_node_added(n: Node) -> void:
+	if n is Button and not n.has_meta("press_fx"):
+		var b: Button = n
+		b.set_meta("press_fx", true)
+		b.button_down.connect(_squash.bind(b, 0.93))
+		b.button_up.connect(_squash.bind(b, 1.0))
+
+
+static func _squash(b: Button, to: float) -> void:
+	if not b.is_inside_tree():
+		return
+	b.pivot_offset = b.size / 2.0
+	var tw := b.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(b, "scale", Vector2.ONE * to, 0.08)

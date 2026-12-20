@@ -38,6 +38,7 @@ var _rulebook: Rulebook
 
 func _ready() -> void:
 	theme = UiTheme.make()
+	UiTheme.add_press_feedback(get_tree())
 	add_child(Backdrop.new())
 	pages.home = _build_home()
 	pages.play = _build_play()

@@ -1,0 +1,117 @@
+class_name CardFace
+extends Control
+## One card in the hand. At rest: a regular octagon with the piece icon and title.
+## Hovered: pops up, slides a little toward the hand's centre and stretches into a tall
+## octagon (more height than width), icon unchanged, with offense and defense added.
+
+signal pressed
+
+const REST := 150.0          # resting width and height
+const GROW_W := 40.0
+const GROW_H := 170.0
+const LIFT := 150.0          # how far a hovered card pops up
+const PULL := 0.25           # share of the way toward the hand's centre
+const ICON := 72.0
+const FACE := Color(0.36, 0.36, 0.37)
+const EDGE := Color(0.62, 0.62, 0.62)
+
+var card_id := ""
+var index := 0
+var archive := false
+var selected := false
+var player := 0
+var icon: Texture2D
+var pull_x := 0.0            # set by HandView: distance from this card to the hand's centre
+var hover_t := 0.0:          # 0 resting, 1 fully popped out
+	set(v):
+		hover_t = v
+		z_index = 10 if v > 0.01 else (1 if selected else 0)
+		queue_redraw()
+
+var _tween: Tween
+var _font: Font = preload("res://fonts/Outfit.ttf")
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_entered.connect(_hover.bind(true))
+	mouse_exited.connect(_hover.bind(false))
+	z_index = 1 if selected else 0
+
+
+func _hover(on: bool) -> void:
+	if _tween:
+		_tween.kill()
+	_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "hover_t", 1.0 if on else 0.0, 0.18 if on else 0.14)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		pressed.emit()
+		accept_event()
+
+
+## The card's current shape in local coordinates.
+func _shape_rect() -> Rect2:
+	var t := hover_t
+	var w := REST + GROW_W * t
+	var h := REST + GROW_H * t
+	var lift := LIFT * t + (14.0 if selected else 0.0)
+	var cx := REST / 2.0 + pull_x * PULL * t
+	var bottom := REST - lift
+	return Rect2(cx - w / 2.0, bottom - h, w, h)
+
+
+## Hover follows the drawn shape, so the popped-out card keeps the mouse.
+func _has_point(point: Vector2) -> bool:
+	return _shape_rect().has_point(point) or Rect2(Vector2.ZERO, size).has_point(point) and hover_t < 0.5
+
+
+## Octagon with corners cut so that a square box gives a regular octagon.
+static func octagon(centre: Vector2, w: float, h: float) -> PackedVector2Array:
+	var c := minf(w, h) / (2.0 + sqrt(2.0))
+	var x0 := centre.x - w / 2.0
+	var x1 := centre.x + w / 2.0
+	var y0 := centre.y - h / 2.0
+	var y1 := centre.y + h / 2.0
+	return PackedVector2Array([Vector2(x0 + c, y0), Vector2(x1 - c, y0), Vector2(x1, y0 + c), Vector2(x1, y1 - c),
+		Vector2(x1 - c, y1), Vector2(x0 + c, y1), Vector2(x0, y1 - c), Vector2(x0, y0 + c)])
+
+
+func _draw() -> void:
+	var card := CardDB.get_card(card_id)
+	var r := _shape_rect()
+	var pts := octagon(r.get_center(), r.size.x, r.size.y)
+	var accent := Session.accent(player)
+	draw_colored_polygon(pts, FACE.lightened(0.06 * hover_t))
+	var loop := pts.duplicate()
+	loop.append(pts[0])
+	var edge_col := accent if (selected or hover_t > 0.5) else EDGE
+	draw_polyline(loop, edge_col, 5.0 if selected else (2.0 + 2.0 * hover_t))
+	# Icon stays the same size; it rides at the top of the card.
+	var icon_y := r.position.y + 14.0 + 10.0 * hover_t
+	if icon:
+		draw_texture_rect(icon, Rect2(r.get_center().x - ICON / 2.0, icon_y, ICON, ICON), false)
+	var fs := 18 + int(4 * hover_t)
+	var name_y := icon_y + ICON + 22.0
+	draw_string(_font, Vector2(r.position.x, name_y), card.name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, UiTheme.SOFT_WHITE)
+	if archive:
+		draw_string(_font, Vector2(r.position.x, name_y + 20.0), "Archive", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Color(0.75, 0.75, 0.75))
+	if hover_t <= 0.4:
+		return
+	# Popped out: offense and defense (or the card type) fade in.
+	var a := clampf((hover_t - 0.4) / 0.6, 0.0, 1.0)
+	var stats_y := r.end.y - 78.0
+	if card.type == "unit":
+		_stat_box(Vector2(r.get_center().x - 38.0, stats_y), "OFF", card.off, a)
+		_stat_box(Vector2(r.get_center().x + 38.0, stats_y), "DEF", card.def, a)
+	else:
+		draw_string(_font, Vector2(r.position.x, stats_y + 6.0), card.type.capitalize(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 20, Color(UiTheme.SOFT_WHITE, a))
+
+
+func _stat_box(c: Vector2, label: String, value: int, a: float) -> void:
+	var pts := octagon(c, 62.0, 62.0)
+	draw_colored_polygon(pts, Color(UiTheme.SOFT_WHITE, a))
+	draw_string(_font, Vector2(c.x - 31.0, c.y - 6.0), label, HORIZONTAL_ALIGNMENT_CENTER, 62.0, 15, Color(0.1, 0.1, 0.1, a))
+	draw_string(_font, Vector2(c.x - 31.0, c.y + 20.0), str(value), HORIZONTAL_ALIGNMENT_CENTER, 62.0, 26, Color(0.1, 0.1, 0.1, a))

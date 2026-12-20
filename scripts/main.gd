@@ -9,7 +9,7 @@ var board: Board3D
 var detail: CardDetail
 var status_label: Label
 var log_label: RichTextLabel
-var hand_box: HBoxContainer
+var hand_box: HandView
 var icons: PieceIcons
 
 var prompt_panel: PanelContainer
@@ -61,6 +61,7 @@ var tutorial: Tutorial
 
 func _ready() -> void:
 	theme = UiTheme.make()
+	UiTheme.add_press_feedback(get_tree())
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	ai = Session.ai.duplicate()
 	ai_timer = Timer.new()
@@ -223,13 +224,12 @@ func _build_ui() -> void:
 	right.add_child(log_label)
 
 	# Bottom: the hand (and archive).
-	var hand_scroll := ScrollContainer.new()
-	hand_scroll.custom_minimum_size = Vector2(0, 170)
-	hand_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root.add_child(hand_scroll)
-	hand_box = HBoxContainer.new()
-	hand_box.add_theme_constant_override("separation", 10)
-	hand_scroll.add_child(hand_box)
+	hand_box = HandView.new()
+	hand_box.board = board
+	hand_box.card_pressed.connect(_on_hand_pressed)
+	root.add_child(hand_box)
+	hand_box.opp_backs = HandView.OppHand.new()
+	add_child(hand_box.opp_backs)
 
 	# Pass-the-device and game-over overlay.
 	overlay = ColorRect.new()
@@ -669,43 +669,19 @@ func _cycle_speed() -> void:
 	_refresh()
 
 
-## Hand and archive cards of the player whose hand is shown.
+## Hand and archive cards of the player whose hand is shown, and the opponent's card count.
 func _fill_hand() -> void:
 	var cur := _viewer()
-	for ch in hand_box.get_children():
-		ch.queue_free()
-	for i in game.hands[cur].size():
-		_hand_button(game.hands[cur][i], i, false, i == selected_hand)
-	if not game.archives[cur].is_empty():
-		var l := Label.new()
-		l.text = "Archive%s:" % ("" if game.has_library(cur) else " (needs a library)")
-		hand_box.add_child(l)
-		for i in game.archives[cur].size():
-			_hand_button(game.archives[cur][i], i, true, i == selected_archive)
+	hand_box.show_cards(game.hands[cur], game.archives[cur], selected_hand, selected_archive, cur, icons, card_tip)
+	var opp := hand_box.opp_backs
+	opp.player = 1 - cur
+	opp.count = game.hands[1 - cur].size()
+	opp.queue_redraw()
 
 
-func _hand_button(id: String, i: int, archive: bool, pressed: bool) -> void:
-	var card := CardDB.get_card(id)
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(190, 150)
-	b.toggle_mode = true
-	b.button_pressed = pressed
-	var stats: String = "Off %d / Def %d" % [card.off, card.def] if card.type == "unit" else card.type.capitalize()
-	b.text = "%s\n%s" % [card.name, stats]
-	b.icon = icons.icon(id, _viewer())
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	b.add_theme_font_size_override("font_size", 20)
-	# Mid-grey card face so both white and black icons show; the accent edge marks the picked card.
-	var accent := Session.accent(_viewer())
-	b.add_theme_stylebox_override("normal", HexStyleBox.new(Color(0.36, 0.36, 0.37), Color(0.6, 0.6, 0.6), 2.0))
-	b.add_theme_stylebox_override("hover", HexStyleBox.new(Color(0.42, 0.42, 0.43), UiTheme.SOFT_WHITE, 2.0))
-	b.add_theme_stylebox_override("pressed", HexStyleBox.new(Color(0.36, 0.36, 0.37), accent, 5.0))
-	b.add_theme_stylebox_override("hover_pressed", HexStyleBox.new(Color(0.42, 0.42, 0.43), accent, 5.0))
-	for c in ["font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(c, UiTheme.SOFT_WHITE)
-	if archive:
-		b.modulate = Color(0.8, 0.8, 0.8)
-	b.pressed.connect(_on_hand_pressed.bind(i, archive))
-	Tips.attach(b, card_tip(card))
-	hand_box.add_child(b)
+func _process(_delta: float) -> void:
+	# Opponent's face-down hand sits over the top edge of the board.
+	if hand_box and hand_box.opp_backs and board:
+		var r := board.get_global_rect()
+		hand_box.opp_backs.position = Vector2(r.position.x + r.size.x * 0.2, r.position.y)
+		hand_box.opp_backs.size = Vector2(r.size.x * 0.6, 64)

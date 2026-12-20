@@ -25,6 +25,7 @@ var _pinch_start := 0.0
 
 func _ready() -> void:
 	theme = UiTheme.make()
+	UiTheme.add_press_feedback(get_tree())
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_accent = Session.accent(0)
 	var view := SubViewportContainer.new()
