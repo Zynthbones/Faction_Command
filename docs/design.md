@@ -145,3 +145,8 @@ Buildings
 
 ## Open questions
 - Balance pass after the basics are playable.
+
+## Help for new players (built 2026-12-20)
+- Tutorial ("How to play" on the main menu): a scripted 14-step first game on a fixed board. Black passes while you learn; only the highlighted spot can be tapped. It covers reading pieces, moving, wounding then killing, discarding for an action, drawing 2 from a resource space, and playing a unit. After the last step the normal AI plays black.
+- Tooltips: rest the pointer on (or touch and hold) any button, hand card, piece, highlighted square or resource space. Board tips explain offense and defense and say whether an attack would wound or kill. Underlined words in card text show their meaning when tapped.
+- Rulebook: from the main menu and the Rules button in a game. Text lives in `scripts/ui/help_text.gd`; keep it in step with this doc.
