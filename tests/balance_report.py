@@ -55,7 +55,14 @@ for _ in range(50):
     w -= step
     if np.abs(step).max() < 1e-8:
         break
-se = np.sqrt(np.diag(np.linalg.inv(H)))
+# Every deck has 30 cards, so only differences between cards are measurable:
+# report each card against the average card, with the standard error of that contrast.
+C = np.linalg.inv(H)
+n = len(cards)
+A = np.eye(len(w))[:n] - np.append(np.full(n, 1 / n), 0.0)
+first_term = w[-1]
+w = A @ w
+se = np.sqrt(np.einsum("ij,jk,ik->i", A, C, A))
 
 # Usage from the per-game stats.
 use = defaultdict(lambda: defaultdict(float))
@@ -79,7 +86,7 @@ for c in cards:
     u = use[c]
     played = u["play"] + u["setup"]
     rows.append({
-        "card": c, "coef": w[i], "se": se[i], "pp": w[i] * 25,  # d(win%)/d(logit) at 50% = 25 pp
+        "card": c, "coef": w[i], "se": se[i], "pp": w[i] * 25,  # vs an average card; d(win%)/d(logit) at 50% = 25 pp
         "deck_wr": u["deck_wins"] / max(u["decks"], 1),
         "play_per_copy": played / max(u["copies"], 1),
         "disc_per_copy": u["discarded"] / max(u["copies"], 1),
@@ -88,7 +95,7 @@ for c in cards:
         "ability_per_play": u["ability"] / max(played, 1),
     })
 rows.sort(key=lambda r: -r["coef"])
-print(f"\nFirst-player term: {w[-1] * 25:+.1f} pp")
+print(f"\nFirst-player term: {first_term * 25:+.1f} pp")
 print(f"\n{'card':16s} {'pp/copy':>8s} {'±2se':>6s} {'deckWR':>7s} {'play/cp':>8s} {'disc/cp':>8s} {'kill/pl':>8s} {'lost/pl':>8s} {'abil/pl':>8s}")
 for r in rows:
     print(f"{r['card']:16s} {r['pp']:+8.2f} {2 * r['se'] * 25:6.2f} {r['deck_wr']:7.1%} {r['play_per_copy']:8.2f} "
