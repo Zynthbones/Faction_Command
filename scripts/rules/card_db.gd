@@ -33,7 +33,14 @@ static func all() -> Dictionary:
 		_build()
 	return _cards
 
+## Online play: the id of a card this copy of the game cannot see (the opponent's hand and deck).
+const HIDDEN := "?"
+const HIDDEN_CARD := {"id": HIDDEN, "type": "hidden", "name": "Hidden card", "title": "", "def": 0, "off": 0,
+	"text": "", "pattern": [], "effects": [], "notes": "", "token": false}
+
 static func get_card(id: String) -> Dictionary:
+	if id == HIDDEN:
+		return HIDDEN_CARD
 	return all()[id]
 
 static func unit_ids_with_patterns() -> Array:

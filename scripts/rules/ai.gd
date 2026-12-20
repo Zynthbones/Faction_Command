@@ -31,25 +31,7 @@ static func next_command(g: GameState, me: int) -> Dictionary:
 
 
 static func apply(g: GameState, cmd: Dictionary) -> bool:
-	match cmd.get("t", ""):
-		"cell": return g.answer_cell(cmd.c)
-		"opt": return g.answer_option(cmd.i)
-		"finish": return g.finish()
-		"skip": return g.skip()
-		"place": return g.setup_place(cmd.i, cmd.c)
-		"setup_done": return g.setup_done()
-		"move": return g.do_move(cmd.from, cmd.to)
-		"attack": return g.do_attack(cmd.from, cmd.to)
-		"ability": return g.do_ability(cmd.c, cmd.id)
-		"play": return g.do_play(cmd.i, cmd.c, cmd.get("arch", false))
-		"activate": return g.do_activate()
-		"draw": return g.do_draw()
-		"recycle": return g.do_recycle()
-		"discard": return g.do_discard_for_action(cmd.i)
-		"end":
-			g.end_turn()
-			return true
-	return false
+	return g.submit(cmd)
 
 
 ## Plays a whole game between two AIs (for tests and balance runs). Returns the winner, or -1.

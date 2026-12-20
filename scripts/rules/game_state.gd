@@ -43,9 +43,14 @@ var unit_died_turn := -1            # for Mugging
 var building_deaths: Array = []     # [{turn, cell}] for Arson
 var log_lines: Array[String] = []
 var quiet := false                  # clones made by the AI skip logging
+## Online play: the seat this copy belongs to (0 or 1). -1 = this copy sees every card
+## (pass-and-play, AI, tests). See "Online play" below.
+var local_player := -1
+var revision := 0                   # online: counts synced changes, so an old snapshot is ignored
 
 var _next_piece_id := 1
 var _rng := RandomNumberGenerator.new()
+var _pump_work := 0                 # counts rule steps, so resume() can tell if anything happened
 
 
 # ================================================================ setup
@@ -836,6 +841,12 @@ func _resolve(e: Dictionary) -> void:
 
 
 func _resolve_effect(e: Dictionary) -> void:
+	if e.kind == "hidden_draw":
+		_draw(e.player)
+		return
+	if e.kind == "hidden_archive":
+		_archive_add(e.player, e.data.n)
+		return
 	var src: Vector2i = e.src
 	var picks: Array = e.picks
 	var me: int = e.player
@@ -1042,13 +1053,17 @@ func _pump() -> void:
 				pending.clear()
 				break
 			var e: Dictionary = pending[0]
+			if local_player >= 0 and e.player != local_player:
+				return   # the other player's choice: their copy, which can see their cards, takes over
 			var req := _request(e)
 			if req.is_empty():
+				_pump_work += 1
 				pending.pop_front()
 				_resolve(e)
 				continue
 			if req.options.is_empty():
 				# Nothing (more) to pick: resolve with what we have, or drop it.
+				_pump_work += 1
 				pending.pop_front()
 				if req.get("can_finish", false) and not e.picks.is_empty():
 					e.data.finished = true
@@ -1064,6 +1079,7 @@ func _pump() -> void:
 			return
 		_check_win()
 		if phase == Phase.PLAY and actions_left <= 0:
+			_pump_work += 1
 			_next_turn()
 			continue
 		return
@@ -1511,6 +1527,10 @@ func _discard(player: int, id: String) -> void:
 
 
 func _archive_add(player: int, n: int) -> void:
+	if _hidden_from_me(player):
+		pending.push_front({"kind": "hidden_archive", "player": player, "src": Vector2i(-1, -1), "card": "",
+			"picks": [], "data": {"n": n}, "optional": false})
+		return
 	if _count_owned(player, "archivist") > 0:
 		n *= 2
 	var added := 0
@@ -1587,6 +1607,11 @@ func _place(id: String, owner: int, cell: Vector2i, token := false) -> void:
 
 ## Returns false if the player could not draw and lost.
 func _draw(player: int) -> bool:
+	if _hidden_from_me(player):
+		# Online: only the owner's copy can see the deck, so it does the draw.
+		pending.push_front({"kind": "hidden_draw", "player": player, "src": Vector2i(-1, -1), "card": "",
+			"picks": [], "data": {}, "optional": false})
+		return true
 	if decks[player].is_empty():
 		_log("P%d has no cards left to draw." % (player + 1))
 		_finish(1 - player)
@@ -1704,3 +1729,139 @@ func _shuffle(arr: Array) -> void:
 func _log(s: String) -> void:
 	if not quiet:
 		log_lines.append(s)
+
+
+# ================================================================ commands and online play
+#
+# Every player input is a command Dictionary ({"t": "move", "from": .., "to": ..} and so on),
+# applied with submit(). Pass-and-play, the AI and online play all use it.
+#
+# Online, each player's computer runs its own copy of this game. A copy knows its own
+# player's hand, deck and archive; the opponent's show as CardDB.HIDDEN ("?").
+# Only one copy is "in control" at a time (controller()): the player whose turn it is, or
+# whose choice is pending. That copy applies the command, runs the rules until the other
+# player has to choose something, and sends snapshot() to the other copy, which calls
+# apply_snapshot() and then resume(). If resume() returns true, it sends its own snapshot back.
+
+const _SYNCED := ["phase", "current", "actions_left", "discards_this_turn", "discard_bonus", "winner",
+	"turn_number", "first_player", "setup_placed", "discards", "board", "pending", "delayed",
+	"unit_died_turn", "building_deaths", "log_lines", "_next_piece_id", "revision"]
+const _PRIVATE := ["decks", "hands", "archives"]
+
+
+## Starts an online game on this computer. Only my_deck is known; the opponent's deck is
+## opp_deck_size hidden cards. Both computers must use the same `first`.
+func new_online_game(seat: int, my_deck: Array, opp_deck_size: int, first: int, rng_seed: int = 0) -> void:
+	var hidden := []
+	hidden.resize(opp_deck_size)
+	hidden.fill(CardDB.HIDDEN)
+	if seat == 0:
+		new_game(my_deck, hidden, rng_seed, first)
+	else:
+		new_game(hidden, my_deck, rng_seed, first)
+	local_player = seat
+
+
+## The player who must act now (their turn, or their pending choice). -1 when the game is over.
+func controller() -> int:
+	if phase == Phase.OVER:
+		return -1
+	if not pending.is_empty():
+		return pending[0].player
+	return current
+
+
+## Applies one player command. Returns false if it is not allowed right now.
+func submit(cmd: Dictionary) -> bool:
+	if local_player >= 0 and controller() != local_player:
+		return false
+	var ok := _apply_command(cmd)
+	if ok:
+		revision += 1
+	return ok
+
+
+func _apply_command(cmd: Dictionary) -> bool:
+	match cmd.get("t", ""):
+		"cell": return answer_cell(cmd.c)
+		"opt": return answer_option(cmd.i)
+		"finish": return finish()
+		"skip": return skip()
+		"cancel": return cancel()
+		"place": return setup_place(cmd.i, cmd.c)
+		"setup_done": return setup_done()
+		"move": return do_move(cmd.from, cmd.to)
+		"attack": return do_attack(cmd.from, cmd.to)
+		"ability": return do_ability(cmd.c, cmd.id)
+		"play": return do_play(cmd.i, cmd.c, cmd.get("arch", false))
+		"activate": return do_activate()
+		"draw": return do_draw()
+		"recycle": return do_recycle()
+		"discard": return do_discard_for_action(cmd.i)
+		"end":
+			if phase != Phase.PLAY or not pending.is_empty():
+				return false
+			end_turn()
+			return true
+	return false
+
+
+## The whole game for the other computer, with this player's private cards hidden.
+func snapshot() -> Dictionary:
+	var s := {}
+	for f in _SYNCED + _PRIVATE:
+		s[f] = get(f).duplicate(true) if get(f) is Array or get(f) is Dictionary else get(f)
+	if local_player >= 0:
+		for f in _PRIVATE:
+			s[f][local_player] = _masked(s[f][local_player].size())
+	return s
+
+
+## Takes the other computer's snapshot. Our own private cards are kept: the sender only
+## saw them as hidden, though it may have added known cards (Banish returns a card to hand).
+## Returns false (and changes nothing) for a snapshot older than what this copy has.
+func apply_snapshot(s: Dictionary) -> bool:
+	if not s.has_all(_SYNCED + _PRIVATE) or int(s.revision) < revision:
+		return false
+	for f in _SYNCED:
+		var v = s[f]
+		if f == "setup_placed":
+			setup_placed.assign(v)
+		elif f == "log_lines":
+			log_lines.assign(v)
+		else:
+			set(f, v.duplicate(true) if v is Array or v is Dictionary else v)
+	for f in _PRIVATE:
+		var mine: Array = get(f)
+		var merged: Array = s[f].duplicate(true)
+		if local_player >= 0:
+			var own: Array = merged[local_player]
+			for i in own.size():
+				if own[i] == CardDB.HIDDEN and i < mine[local_player].size():
+					own[i] = mine[local_player][i]
+		set(f, merged)
+	return true
+
+
+## Runs any rule steps that were waiting for this copy (after apply_snapshot).
+## Returns true if something changed, so a snapshot should be sent back.
+func resume() -> bool:
+	var before := _pump_work
+	_pump()
+	if _pump_work == before:
+		return false
+	revision += 1
+	return true
+
+
+## Online: true when this copy cannot see `player`'s deck (draws and archives for them are
+## handed to their copy as a pending step).
+func _hidden_from_me(player: int) -> bool:
+	return local_player >= 0 and player != local_player
+
+
+static func _masked(n: int) -> Array:
+	var out := []
+	out.resize(n)
+	out.fill(CardDB.HIDDEN)
+	return out

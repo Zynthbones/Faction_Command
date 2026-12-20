@@ -15,4 +15,6 @@ A card game like Magic: The Gathering, but units fight on a chess-like grid boar
 - Headless load check: `godot --headless --path . --quit` must print no errors.
 - Rules tests: `godot --headless --path . -s res://tests/test_rules.gd` must print "all passed".
 - Screenshot (needs xvfb): `xvfb-run godot --path . --rendering-method gl_compatibility --resolution 1920x1080 -s res://tests/screenshot.gd -- /tmp/shot.png`.
+- Online sync test (two half-blind copies, no network): `godot --headless --path . -s res://tests/test_online.gd -- [games]` must print "all passed".
+- Online over real ENet: run `-s res://tests/net_smoke.gd -- host` in the background, then `-- join`; both print the same winner.
 - AI balance run: `godot --headless --path . -s res://tests/ai_match.gd -- <games> <deckA> <deckB>`.

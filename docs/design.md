@@ -108,12 +108,20 @@ Action cards
 - Shield lasts until the caster's next turn.
 
 ## Players, decks and menu
-- Main menu: Play and Deck builder.
+- Main menu: Play, Play online, How to play, Rulebook and Deck builder.
 - Play opens "Choose players and decks": Human or AI, a deck and a neon accent for each player.
 - Deck builder: pick cards from the pool (filter by type), add or remove copies, name and save. Unfinished decks can be saved but not played.
 - Built-in decks (cannot be edited or deleted; edit opens a copy): Vanguard, Skirmishers, Swarm. Each has about 16 units, 6 buildings and 8 actions.
 - Player decks are saved on the device (user://decks.json).
-- Multiplayer: same-device pass-and-play now, online later. Crossplay is not a priority yet.
+
+## Online play
+- Same-device pass-and-play, and online with join codes (desktop). Crossplay is not a priority yet.
+- Online is player-hosted: Play online > Host a game shows a 7-character code; the other player types it under Join. The host's coin flip decides who goes first.
+- Each player's hand, deck and archive stay on their own computer; the other computer only knows how many cards there are. Played, discarded and revealed cards become public as usual.
+- Whoever must act (their turn, or their pending choice) runs the rules on their computer and sends the result. Draws and archive effects that trigger for the other player (Dark Altar, Graveyard) are done by that player's computer, right after the effect that caused them.
+- For now codes only work on the same computer or home network, or over the internet with port 47317 forwarded to the host. A join-code server comes next.
+- Cheating is not a priority (friends play). A modified game could lie about its own draws; a check can be added before ranked play.
+- If the other player disconnects, the game ends with a message. There is no Restart online.
 
 ## Computer opponent
 - AI vs AI shows Pause/Resume and a speed button (Slow, Normal, Fast).
@@ -127,7 +135,7 @@ Action cards
 
 ## Built so far
 - All rules above, including every unit, building and action card effect.
-- Pass-and-play, AI opponent, deck builder, tutorial, tooltips and rulebook, first visual pass (see `docs/visual-design.md`).
+- Pass-and-play, AI opponent, deck builder, tutorial, tooltips and rulebook, online play with join codes, visual passes 1 and 2 (see `docs/visual-design.md`).
 
 ## Open questions
 - Balance pass now that the basics are playable.

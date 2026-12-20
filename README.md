@@ -9,7 +9,8 @@ A card game where units fight on a chess-like board. Build a 30-card deck of uni
 
 ## Play
 - **New here?** Pick "How to play" on the main menu for a short tutorial. The Rules button (main menu or in a game) opens the rulebook, and holding the pointer or a finger on anything shows a tooltip.
-- **Main menu**: Play, or Deck builder to make your own decks.
+- **Main menu**: Play, Play online, or Deck builder to make your own decks.
+- **Play online**: one player picks Host a game and sends the code; the other types it under Join. For now this works on the same home network, or over the internet if port 47317 is forwarded to the host.
 - **Choose players and decks**: pick Human or AI, a deck and a neon accent colour for each player. A coin flip decides who goes first.
 - **Select and confirm**: tap (or left click) to select, then tap the same target again (or right click) to confirm.
 - **Play a card**: select a card in your hand, then a grey hexagon on the board. You need a unit on a resource space (the raised tiles) to play cards next to it.
@@ -23,3 +24,4 @@ Full rules: [docs/design.md](docs/design.md). Look and art rules: [docs/visual-d
 - Load check: `godot --headless --path . --quit` (no errors)
 - Rules tests: `godot --headless --path . -s res://tests/test_rules.gd` (prints "all passed")
 - AI balance run: `godot --headless --path . -s res://tests/ai_match.gd -- 20 Vanguard Swarm`
+- Online sync test: `godot --headless --path . -s res://tests/test_online.gd` (prints "all passed")

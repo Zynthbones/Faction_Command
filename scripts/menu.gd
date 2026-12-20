@@ -8,6 +8,13 @@ var deck_pickers: Array[OptionButton] = []
 var who_pickers: Array[OptionButton] = []
 var play_error: Label
 
+# Online page
+var online_deck: OptionButton
+var online_accent: OptionButton
+var online_code: LineEdit
+var online_status: Label
+var online_my_code: Label
+
 # Deck list page
 var deck_list: ItemList
 var list_info: Label
@@ -39,6 +46,14 @@ func _ready() -> void:
 	pages.play = _build_play()
 	pages.decks = _build_deck_list()
 	pages.edit = _build_editor()
+	pages.online = _build_online()
+	var mp := get_tree().get_multiplayer() as SceneMultiplayer
+	mp.peer_connected.connect(_on_peer_connected)
+	mp.peer_disconnected.connect(func(_id): online_status.text = "The other player left.")
+	mp.connected_to_server.connect(_on_connected)
+	mp.connection_failed.connect(func(): online_status.text = "Could not connect. Check the code, and that the host is still waiting.")
+	mp.peer_packet.connect(_on_packet)
+	Net.close(get_tree())
 	_rulebook = Rulebook.new()
 	_rulebook.visible = false
 	add_child(_rulebook)
@@ -79,6 +94,7 @@ func _show(name: String) -> void:
 		_gallery_btn.visible = name == "home"
 	match name:
 		"play": _refresh_play()
+		"online": _refresh_online()
 		"decks": _refresh_deck_list()
 
 
@@ -94,6 +110,7 @@ func _build_home() -> Control:
 	var t := _title(v, "Card Board Game", 72)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_button(v, "Play", func(): _show("play"), 520)
+	_button(v, "Play online", func(): _show("online"), 520)
 	_button(v, "How to play (tutorial)", _start_tutorial, 520)
 	_button(v, "Rulebook", func(): _rulebook.open(), 520)
 	_button(v, "Deck builder", func(): _show("decks"), 520)
@@ -113,6 +130,7 @@ func _build_home() -> Control:
 
 func _start_tutorial() -> void:
 	Session.tutorial = true
+	Session.online = false
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
@@ -193,6 +211,157 @@ func _start_game() -> void:
 		Session.decks[p] = d.cards.duplicate()
 		Session.ai[p] = who_pickers[p].selected == 1
 		Session.deck_names[p] = d.name
+	Session.online = false
+	Session.tutorial = false
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+# ---------------------------------------------------------------- online
+
+func _build_online() -> Control:
+	var page := _page()
+	var c := CenterContainer.new()
+	page.add_child(c)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 20)
+	c.add_child(v)
+	_title(v, "Play online")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	v.add_child(row)
+	var l := Label.new()
+	l.text = "Your deck"
+	l.custom_minimum_size = Vector2(200, 0)
+	row.add_child(l)
+	online_accent = OptionButton.new()
+	online_accent.custom_minimum_size = Vector2(220, 80)
+	for i in Session.ACCENTS.size():
+		var img := Image.create(28, 28, false, Image.FORMAT_RGBA8)
+		img.fill(Session.ACCENTS[i][1])
+		online_accent.add_icon_item(ImageTexture.create_from_image(img), Session.ACCENTS[i][0])
+	online_accent.select(Session.accents[0])
+	row.add_child(online_accent)
+	online_deck = OptionButton.new()
+	online_deck.custom_minimum_size = Vector2(520, 80)
+	row.add_child(online_deck)
+
+	var host_row := HBoxContainer.new()
+	host_row.add_theme_constant_override("separation", 20)
+	v.add_child(host_row)
+	_button(host_row, "Host a game", _host_online, 360)
+	online_my_code = Label.new()
+	online_my_code.add_theme_font_size_override("font_size", 44)
+	host_row.add_child(online_my_code)
+
+	var join_row := HBoxContainer.new()
+	join_row.add_theme_constant_override("separation", 20)
+	v.add_child(join_row)
+	online_code = LineEdit.new()
+	online_code.placeholder_text = "Join code"
+	online_code.custom_minimum_size = Vector2(360, 80)
+	online_code.max_length = 9
+	online_code.text_submitted.connect(func(_t): _join_online())
+	join_row.add_child(online_code)
+	_button(join_row, "Join", _join_online, 200)
+
+	online_status = Label.new()
+	online_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	online_status.custom_minimum_size = Vector2(900, 0)
+	v.add_child(online_status)
+	_button(v, "Back", func(): Net.close(get_tree()); _show("home"), 240)
+	return page
+
+
+func _refresh_online() -> void:
+	online_deck.clear()
+	for i in _decks.size():
+		var d: Dictionary = _decks[i]
+		online_deck.add_item(d.name + ("" if DeckRules.validate(d.cards) == "" else "  (not legal)"), i)
+	online_deck.select(0)
+	online_my_code.text = ""
+	online_status.text = "Host a game and send the code to a friend, or type the code a friend sent you."
+
+
+## The chosen deck, or {} (with an error shown) if it cannot be played.
+func _online_deck() -> Dictionary:
+	var d: Dictionary = _decks[online_deck.get_selected_id()]
+	var err := DeckRules.validate(d.cards)
+	if err != "":
+		online_status.text = "Deck \"%s\": %s" % [d.name, err]
+		return {}
+	return d
+
+
+func _host_online() -> void:
+	if _online_deck().is_empty():
+		return
+	var code := Net.host(get_tree())
+	if code == "":
+		online_status.text = "Could not host: another game may already be using port %d." % Net.PORT
+		return
+	online_my_code.text = "Code: " + code
+	online_status.text = "Waiting for your friend to join. On the same computer or home network they can use this code now. Over the internet, port %d must be forwarded to this computer for now." % Net.PORT
+
+
+func _join_online() -> void:
+	if _online_deck().is_empty():
+		return
+	var err := Net.join(get_tree(), online_code.text)
+	online_my_code.text = ""
+	online_status.text = err if err != "" else "Connecting..."
+
+
+func _on_peer_connected(_id: int) -> void:
+	if Net.is_host:
+		online_status.text = "Your friend connected. Starting..."
+
+
+func _on_connected() -> void:
+	var d := _online_deck()
+	Net.send(get_tree(), {"t": "hello", "protocol": Net.PROTOCOL, "deck_size": d.get("cards", []).size(),
+		"accent": online_accent.selected})
+
+
+func _on_packet(_id: int, bytes: PackedByteArray) -> void:
+	var msg := Net.decode(bytes)
+	match msg.get("t", ""):
+		"hello":
+			if not Net.is_host:
+				return
+			if msg.get("protocol", -1) != Net.PROTOCOL:
+				Net.send(get_tree(), {"t": "bad_version", "protocol": Net.PROTOCOL})
+				online_status.text = "Your friend has a different version of the game. Both of you need the latest one."
+				return
+			var d := _online_deck()
+			if d.is_empty():
+				return
+			var first := randi() % 2
+			Net.send(get_tree(), {"t": "start", "first": first, "deck_size": d.cards.size(), "accent": online_accent.selected})
+			_start_online(0, d, first, int(msg.get("deck_size", 30)), int(msg.get("accent", 1)))
+		"start":
+			if Net.is_host:
+				return
+			var d := _online_deck()
+			if d.is_empty():
+				return
+			_start_online(1, d, int(msg.first), int(msg.get("deck_size", 30)), int(msg.get("accent", 0)))
+		"bad_version":
+			online_status.text = "The host has a different version of the game. Both of you need the latest one."
+			Net.close(get_tree())
+
+
+func _start_online(seat: int, d: Dictionary, first: int, opp_size: int, opp_accent: int) -> void:
+	Session.online = true
+	Net.online = true
+	Session.seat = seat
+	Session.first = first
+	Session.opp_deck_size = opp_size
+	Session.decks = [[], []]
+	Session.decks[seat] = d.cards.duplicate()
+	Session.deck_names[seat] = d.name
+	Session.ai = [false, false]
+	Session.accents[seat] = online_accent.selected
+	Session.accents[1 - seat] = clampi(opp_accent, 0, Session.ACCENTS.size() - 1)
 	Session.tutorial = false
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
