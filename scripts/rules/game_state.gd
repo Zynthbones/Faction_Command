@@ -31,6 +31,8 @@ var winner: int = -1
 var turn_number: int = 0
 var first_player: int = 0           # who sets up and plays first (coin flip)
 var setup_placed: Array[int] = [0, 0]
+var setup_finished: Array[bool] = [false, false]   # pressed Done, or placed the maximum
+var setup_pass := false             # hand setup to the other player once pending choices resolve
 
 var decks: Array = [[], []]         # card ids; draw from the back (top)
 var hands: Array = [[], []]
@@ -73,12 +75,14 @@ func new_game(deck_p1: Array, deck_p2: Array, rng_seed: int = 0, first: int = 0)
 	winner = -1
 	turn_number = 0
 	setup_placed = [0, 0]
+	setup_finished = [false, false]
+	setup_pass = false
 	phase = Phase.SETUP
 	current = first_player
 	for p in 2:
 		for i in STARTING_HAND:
 			hands[p].append(decks[p].pop_back())
-	_log("Game start. Player %d places up to %d starting cards." % [first_player + 1, SETUP_PIECES])
+	_log("Game start. Players take turns placing up to %d starting cards, Player %d first." % [SETUP_PIECES, first_player + 1])
 
 
 static func random_deck(rng_seed: int, size: int = 30, max_copies: int = 3) -> Array:
@@ -107,7 +111,7 @@ func setup_cells(player: int) -> Array:
 
 
 func setup_place(hand_index: int, cell: Vector2i) -> bool:
-	if phase != Phase.SETUP or not pending.is_empty() or setup_placed[current] >= SETUP_PIECES:
+	if phase != Phase.SETUP or not pending.is_empty() or setup_finished[current] or setup_placed[current] >= SETUP_PIECES:
 		return false
 	if hand_index < 0 or hand_index >= hands[current].size():
 		return false
@@ -120,23 +124,45 @@ func setup_place(hand_index: int, cell: Vector2i) -> bool:
 	_place(id, current, cell)
 	setup_placed[current] += 1
 	_log("P%d places %s on %s." % [current + 1, CardDB.get_card(id).name, cell_name(cell)])
+	if setup_placed[current] >= SETUP_PIECES:
+		setup_finished[current] = true
+	setup_pass = true
 	_on_played(cell)
 	_pump()
 	return true
 
 
+## Done placing. Needs at least one card placed, unless the hand has no unit or building.
 func setup_done() -> bool:
-	if phase != Phase.SETUP or not pending.is_empty() or setup_placed[current] == 0:
+	if phase != Phase.SETUP or not pending.is_empty() or setup_finished[current]:
 		return false
-	if current == first_player:
-		current = 1 - first_player
-		_log("Player %d places up to %d starting cards." % [current + 1, SETUP_PIECES])
-	else:
+	if setup_placed[current] == 0 and has_setup_card(current):
+		return false
+	setup_finished[current] = true
+	_log("P%d is done placing." % (current + 1))
+	setup_pass = true
+	_pump()
+	return true
+
+
+func has_setup_card(player: int) -> bool:
+	for id in hands[player]:
+		if CardDB.get_card(id).type != "action":
+			return true
+	return false
+
+
+## After a placement (and any choices it caused): the other player places next, unless they are
+## done. Play starts when both are done.
+func _setup_advance() -> void:
+	setup_pass = false
+	if setup_finished[0] and setup_finished[1]:
 		phase = Phase.PLAY
 		current = first_player
 		_start_turn()
-		_pump()
-	return true
+		return
+	if not setup_finished[1 - current]:
+		current = 1 - current
 
 
 ## A full copy of the game, for an AI to try moves on. The copy does not keep the log.
@@ -151,6 +177,8 @@ func clone() -> GameState:
 	g.turn_number = turn_number
 	g.first_player = first_player
 	g.setup_placed = setup_placed.duplicate()
+	g.setup_finished = setup_finished.duplicate()
+	g.setup_pass = setup_pass
 	g.decks = decks.duplicate(true)
 	g.hands = hands.duplicate(true)
 	g.discards = discards.duplicate(true)
@@ -1078,6 +1106,10 @@ func _pump() -> void:
 				continue
 			return
 		_check_win()
+		if phase == Phase.SETUP and setup_pass:
+			_pump_work += 1
+			_setup_advance()
+			continue
 		if phase == Phase.PLAY and actions_left <= 0:
 			_pump_work += 1
 			_next_turn()
@@ -1744,7 +1776,7 @@ func _log(s: String) -> void:
 # apply_snapshot() and then resume(). If resume() returns true, it sends its own snapshot back.
 
 const _SYNCED := ["phase", "current", "actions_left", "discards_this_turn", "discard_bonus", "winner",
-	"turn_number", "first_player", "setup_placed", "discards", "board", "pending", "delayed",
+	"turn_number", "first_player", "setup_placed", "setup_finished", "setup_pass", "discards", "board", "pending", "delayed",
 	"unit_died_turn", "building_deaths", "log_lines", "_next_piece_id", "revision"]
 const _PRIVATE := ["decks", "hands", "archives"]
 
@@ -1827,6 +1859,8 @@ func apply_snapshot(s: Dictionary) -> bool:
 		var v = s[f]
 		if f == "setup_placed":
 			setup_placed.assign(v)
+		elif f == "setup_finished":
+			setup_finished.assign(v)
 		elif f == "log_lines":
 			log_lines.assign(v)
 		else:

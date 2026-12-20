@@ -72,7 +72,7 @@ Each player has a 30-card deck of units, buildings and action cards. You start w
 
 The 4 raised squares (B2, B6, F2, F6) are [b]resource spaces[/b]. Hold them to play new cards and draw faster.
 
-At the start, each player places up to 3 units or buildings from their hand anywhere in their first two rows. A coin flip decides who goes first."""],
+At the start, players take turns placing one unit or building from their hand anywhere in their first two rows, the coin-flip winner first. Each places 1 to 3. Press Done placing to stop; the other player then places alone until they are done too."""],
 
 	["Your turn", """You get [b]1 action[/b] each turn. There is no draw at the start of the turn.
 

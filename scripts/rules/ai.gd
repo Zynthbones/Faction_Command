@@ -77,7 +77,7 @@ static func _setup_command(g: GameState, me: int) -> Dictionary:
 			best_v = v
 			best_i = i
 	if best_i < 0 or (best_v < 0 and g.setup_placed[me] > 0):
-		return {"t": "setup_done"} if g.setup_placed[me] > 0 else {}
+		return {"t": "setup_done"} if g.setup_placed[me] > 0 or not g.has_setup_card(me) else {}
 	var cells := g.setup_cells(me)
 	var front := 1 if me == 0 else GameState.SIZE - 2
 	var card := CardDB.get_card(g.hands[me][best_i])

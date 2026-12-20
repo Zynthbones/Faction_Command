@@ -15,8 +15,8 @@ func _init() -> void:
 	main.paused = true
 	g.new_game(DeckStore.default_decks()[0].cards, DeckStore.default_decks()[1].cards, 7, 0)
 	g.hands = [["mercenary", "bulwark", "templar"], ["templar", "bulwark", "demon"]]
-	g.setup_place(0, Vector2i(3, 1)); g.setup_done()
-	g.setup_place(0, Vector2i(6, 5)); g.setup_done()
+	g.setup_place(0, Vector2i(3, 1)); g.setup_place(0, Vector2i(6, 5))
+	g.setup_done(); g.setup_done()
 	g.board[Vector2i(3, 2)] = g.board[Vector2i(3, 1)]
 	g.board.erase(Vector2i(3, 1))
 	g.hands[0] = ["bulwark", "templar", "library", "smite", "hero"]

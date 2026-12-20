@@ -48,11 +48,12 @@ func start() -> void:
 	g.new_game(deck, deck2, 11, 0)
 	g.hands[0] = ["bulwark", "mercenary", "templar", "smite", "library"]
 	g.hands[1] = ["templar", "bulwark", "hero", "smite", "heal"]
+	# Players alternate placing: white, black, white, black, then both done.
 	g.setup_place(0, BULWARK)
-	g.setup_place(0, MERC_START)
-	g.setup_done()
 	g.setup_place(0, TARGET)
+	g.setup_place(0, MERC_START)
 	g.setup_place(0, Vector2i(1, 6))
+	g.setup_done()
 	g.setup_done()
 	main.ai = [false, true]
 	main.paused = true

@@ -254,7 +254,7 @@ func _build_ui() -> void:
 	_attach_tips({
 		btn_pause: "Stop or restart the computer players.",
 		btn_speed: "How fast the computer players move.",
-		btn_done: "Finish placing your starting cards (1 to 3).",
+		btn_done: "Stop placing starting cards. You need at least 1 on the board (unless you have no unit or building). The other player keeps placing until they are done.",
 		btn_bombard: "Bombardier only: switch between normal attacks and shelling an empty square on its diagonals. Every unit next to that square (not diagonally) is hit at 3.",
 		btn_activate: HelpText.tip("active"),
 		btn_draw: "Draw a card, or 2 if one of your units stands on a resource space. Costs 1 action. Actions gained by discarding cannot draw.",
@@ -520,7 +520,7 @@ func _refresh() -> void:
 		var acting: int = req.player if not req.is_empty() else game.current
 		status_label.text = "AI (Player %d) is %s.   Actions: %d" % [acting + 1, "paused" if paused else "thinking", game.actions_left]
 	elif setup:
-		status_label.text = "Player %d: place starting cards (%d of %d). Tap a card, then a grey hexagon in your first two rows (tap again to confirm)." % [cur + 1, game.setup_placed[cur], GameState.SETUP_PIECES]
+		status_label.text = "Player %d: place a starting card (%d of %d placed). Tap a card, then a grey hexagon in your first two rows (tap again to confirm). Players take turns; press Done placing to stop." % [cur + 1, game.setup_placed[cur], GameState.SETUP_PIECES]
 	elif playing:
 		status_label.text = "Player %d (%s)   Actions: %d\nDeck %d   Discard %d   Archive %d" % [cur + 1, "white" if cur == 0 else "black", game.actions_left, game.decks[cur].size(), game.discards[cur].size(), game.archives[cur].size()]
 
@@ -552,7 +552,7 @@ func _refresh() -> void:
 	if ai_turn:
 		choosing = true   # hides the action buttons below while the AI plays
 	btn_done.visible = setup and not choosing
-	btn_done.disabled = game.setup_placed[cur] == 0
+	btn_done.disabled = game.setup_placed[cur] == 0 and game.has_setup_card(cur)
 	for b in [btn_draw, btn_recycle, btn_end, btn_discard, btn_play_action, btn_activate]:
 		b.visible = playing and not choosing
 	btn_draw.disabled = not game.can_draw()

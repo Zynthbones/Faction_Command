@@ -13,6 +13,7 @@ func _init() -> void:
 	test_attack_rules()
 	test_play_rules()
 	test_full_random_games()
+	test_alternating_setup()
 	test_decks()
 	test_effects()
 	test_actions()
@@ -124,23 +125,23 @@ func test_full_random_games() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = s
 		g.new_game(mixed_deck(rng), mixed_deck(rng), s)
-		for p in 2:
-			for i in 3:
-				var idx := -1
-				for h in g.hands[g.current].size():
-					if CardDB.get_card(g.hands[g.current][h]).type != "action":
-						idx = h
-						break
-				if idx < 0:
+		# Alternate placing until both are done (sometimes stopping early).
+		var guard := 0
+		while g.phase == GameState.Phase.SETUP and guard < 50:
+			guard += 1
+			resolve_pending(g, rng)
+			var idx := -1
+			for h in g.hands[g.current].size():
+				if CardDB.get_card(g.hands[g.current][h]).type != "action":
+					idx = h
 					break
+			if idx >= 0 and (g.setup_placed[g.current] == 0 or rng.randf() < 0.8):
 				var cells := g.setup_cells(g.current)
 				g.setup_place(idx, cells[rng.randi_range(0, cells.size() - 1)])
-				resolve_pending(g, rng)
-			if g.setup_placed[g.current] == 0:
-				g._place("templar", g.current, g.setup_cells(g.current)[0])
-				g.setup_placed[g.current] = 1
-			g.setup_done()
-			resolve_pending(g, rng)
+			else:
+				g.setup_done()
+		check(g.phase != GameState.Phase.SETUP, "setup ends (seed %d)" % s)
+		resolve_pending(g, rng)
 		var steps := 0
 		while g.phase == GameState.Phase.PLAY and steps < 3000:
 			steps += 1
@@ -185,6 +186,31 @@ func test_full_random_games() -> void:
 		if g.phase == GameState.Phase.OVER:
 			ended += 1
 	check(ended >= 70, "most random games end (%d of 80)" % ended)
+
+
+func test_alternating_setup() -> void:
+	var g := GameState.new()
+	var deck := []
+	for i in 30:
+		deck.append("bulwark")
+	g.new_game(deck.duplicate(), deck.duplicate(), 3, 1)
+	check(g.current == 1, "setup: coin-flip winner places first")
+	check(g.setup_place(0, Vector2i(0, 6)), "setup: P2 places")
+	check(g.current == 0, "setup: then P1")
+	check(not g.setup_place(0, Vector2i(0, 5)), "setup: P1 cannot use P2's rows")
+	check(g.setup_place(0, Vector2i(0, 0)), "setup: P1 places")
+	check(g.current == 1, "setup: back to P2")
+	check(g.setup_done(), "setup: P2 done after one card")
+	check(g.current == 0 and g.phase == GameState.Phase.SETUP, "setup: P1 places alone")
+	check(g.setup_place(0, Vector2i(1, 0)), "setup: P1 second card")
+	check(g.current == 0, "setup: still P1 while P2 is done")
+	check(g.setup_place(0, Vector2i(2, 0)), "setup: P1 third card")
+	check(g.phase == GameState.Phase.PLAY and g.current == 1, "setup: 3 cards ends it; first player starts")
+	var h := GameState.new()
+	h.new_game(deck.duplicate(), deck.duplicate(), 3, 0)
+	check(not h.setup_done(), "setup: cannot be done with nothing placed")
+	h.hands[0] = ["smite"]
+	check(h.setup_done(), "setup: done allowed with no unit or building in hand")
 
 
 func test_decks() -> void:
