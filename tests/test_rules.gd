@@ -313,6 +313,14 @@ func test_effects() -> void:
 	g.do_attack(V(3, 3), V(4, 5))
 	check(g.piece_at(V(4, 5)).card == "anomaly" and g.piece_at(V(3, 3)).card == "bulwark", "anomaly swaps on wound")
 
+	# Actives fire in board order; a piece killed by an earlier Active loses its own.
+	g = board_game()
+	g._place("dark_altar", 0, V(2, 3)); g._place("anomaly", 0, V(3, 3)); g._place("templar", 0, V(0, 0))
+	g._place("templar", 1, V(6, 6))
+	g.do_activate()
+	g.answer_cell(V(3, 3))
+	check(not g.board.has(V(3, 3)) and g.pending.is_empty(), "anomaly sacrificed mid-activation does not shift")
+
 	# Bombardier: shells an empty square and hits the units beside it, without moving.
 	g = board_game()
 	g._place("bombardier", 0, V(1, 1)); g._place("saint", 1, V(3, 4)); g._place("saint", 1, V(4, 3)); g._place("templar", 1, V(6, 6))
