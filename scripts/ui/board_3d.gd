@@ -18,6 +18,12 @@ const LIGHT_PITCH := -40.0
 const TILT_YAW := 4.0        # degrees the view turns toward the cursor at the board's edge
 const TILT_PITCH := 3.0
 const BADGE_OUTLINE := 0.035  # black outline around the sword and shield badges
+# Draw order for overlay marks that skip depth testing (higher draws on top).
+const PRIO_LINE_UNDER := 0
+const PRIO_LINE := 1
+const PRIO_FILL := 2
+const PRIO_RING := 3
+const PRIO_BADGE := 5
 
 var game: GameState
 var viewer := 0                   # whose side the camera sits on
@@ -603,7 +609,9 @@ static func _team(player: int) -> Color:
 
 
 ## edge_col: colour of the edge ring; transparent means the same as col.
-func _flat_icon(parent: Node3D, at: Vector3, pts: PackedVector2Array, col: Color, fill_alpha: float, edge: float, edge_col := Color(0, 0, 0, 0)) -> void:
+## overlay: draw on top of everything in a fixed order (fill, then edge) instead of depth testing,
+## so overlapping hover marks can't Z-fight and flicker.
+func _flat_icon(parent: Node3D, at: Vector3, pts: PackedVector2Array, col: Color, fill_alpha: float, edge: float, edge_col := Color(0, 0, 0, 0), overlay := false) -> void:
 	if viewer == 1:
 		var flipped := PackedVector2Array()
 		for p in pts:
@@ -617,6 +625,8 @@ func _flat_icon(parent: Node3D, at: Vector3, pts: PackedVector2Array, col: Color
 		var fill := MeshInstance3D.new()
 		fill.mesh = st.commit()
 		fill.material_override = _flat(col, fill_alpha)
+		if overlay:
+			_on_top(fill.material_override, PRIO_FILL)
 		fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		fill.position = at
 		parent.add_child(fill)
@@ -634,6 +644,8 @@ func _flat_icon(parent: Node3D, at: Vector3, pts: PackedVector2Array, col: Color
 	var ring := MeshInstance3D.new()
 	ring.mesh = st.commit()
 	ring.material_override = _flat(col if edge_col.a == 0.0 else edge_col)
+	if overlay:
+		_on_top(ring.material_override, PRIO_RING)
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.position = at
 	parent.add_child(ring)
@@ -704,28 +716,36 @@ func _draw_hover() -> void:
 		var k: String = kinds[c]
 		var pts: PackedVector2Array = _poly(6, 0.2) if k == "m" else (_poly(3, 0.22) if k == "a" else _star(6, 0.24, 0.12))
 		var at := cell_pos(c) + Vector3(0, top_y(c) + 0.3, 0)
-		_flat_icon(_hover_marks, at, pts, _team(p.owner), 0.7, 0.035, _team(1 - p.owner))
+		_flat_icon(_hover_marks, at, pts, _team(p.owner), 0.7, 0.035, _team(1 - p.owner), true)
 
 
-## Slide line: a bar in col with a slightly wider bar in edge_col under it.
+## Slide line: a bar in col with a slightly wider bar in edge_col under it. Both draw on top
+## in a fixed order (under bar, bar, then the icons) so nothing Z-fights.
 func _line(parent: Node3D, a: Vector2i, b: Vector2i, col: Color, edge_col: Color) -> void:
 	var pa := cell_pos(a) + Vector3(0, 0.3, 0)
 	var pb := cell_pos(b) + Vector3(0, 0.3, 0)
-	var mi := MeshInstance3D.new()
 	var len := pa.distance_to(pb)
-	mi.mesh = PieceModels.box(Vector3(0.04, 0.01, len - 0.25))
-	mi.material_override = _flat(col)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.position = (pa + pb) / 2.0
-	mi.look_at_from_position(mi.position, pb, Vector3.UP)
-	parent.add_child(mi)
 	var under := MeshInstance3D.new()
 	under.mesh = PieceModels.box(Vector3(0.075, 0.008, len - 0.22))
-	under.material_override = _flat(edge_col)
+	under.material_override = _on_top(_flat(edge_col), PRIO_LINE_UNDER)
 	under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	under.position = mi.position - Vector3(0, 0.004, 0)
-	under.look_at_from_position(under.position, pb - Vector3(0, 0.004, 0), Vector3.UP)
+	under.position = (pa + pb) / 2.0
+	under.look_at_from_position(under.position, pb, Vector3.UP)
 	parent.add_child(under)
+	var mi := MeshInstance3D.new()
+	mi.mesh = PieceModels.box(Vector3(0.04, 0.01, len - 0.25))
+	mi.material_override = _on_top(_flat(col), PRIO_LINE)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = under.position
+	mi.look_at_from_position(mi.position, pb, Vector3.UP)
+	parent.add_child(mi)
+
+
+## Draw a material after the scene without depth testing; higher priority draws later (on top).
+func _on_top(m: StandardMaterial3D, prio: int) -> StandardMaterial3D:
+	m.no_depth_test = true
+	m.render_priority = prio
+	return m
 
 
 # ---------------------------------------------------------------- stats
@@ -758,8 +778,8 @@ func _badge(parent: Node3D, offset: Vector3, pts: PackedVector2Array, text: Stri
 	# Black outline: the same shape grown outward with sharp (mitred) corners, drawn behind.
 	var grown := Geometry2D.offset_polygon(pts, BADGE_OUTLINE, Geometry2D.JOIN_MITER)
 	if not grown.is_empty():
-		_badge_shape(parent, offset, grown[0], Color.BLACK, 0)
-	_badge_shape(parent, offset, pts, Color.WHITE, 1)
+		_badge_shape(parent, offset, grown[0], Color.BLACK, PRIO_BADGE)
+	_badge_shape(parent, offset, pts, Color.WHITE, PRIO_BADGE + 1)
 	var l := Label3D.new()
 	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	l.text = text
@@ -769,7 +789,7 @@ func _badge(parent: Node3D, offset: Vector3, pts: PackedVector2Array, text: Stri
 	l.modulate = Color.BLACK
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
-	l.render_priority = 2
+	l.render_priority = PRIO_BADGE + 2
 	l.pixel_size = 0.004
 	l.position = offset
 	parent.add_child(l)

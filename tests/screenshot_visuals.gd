@@ -1,6 +1,6 @@
 extends SceneTree
 ## Renders the board with wounded pieces, buildings and a hover preview, for checking piece looks.
-## godot --path . --rendering-method gl_compatibility -s res://tests/screenshot_visuals.gd -- out.png [selected_hand_index] [hovered_hand_index]
+## godot --path . --rendering-method gl_compatibility -s res://tests/screenshot_visuals.gd -- out.png [selected_hand_index] [hovered_hand_index] [hovered_cell x,y]
 
 func _init() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
@@ -23,8 +23,11 @@ func _init() -> void:
 	main.selected_cell = Vector2i(3, 1)
 	main._refresh()
 	main.board._hover = Vector2i(1, 1)
+	if args.size() > 3:
+		var xy := args[3].split(",")
+		main.board._hover = Vector2i(int(xy[0]), int(xy[1]))
 	main.board._draw_hover()
-	if args.size() > 2:     # pop out a hand card as if hovered
+	if args.size() > 2 and int(args[2]) >= 0:     # pop out a hand card as if hovered
 		await process_frame
 		main.hand_box.get_child(int(args[2])).hover_t = 1.0
 	await create_timer(1.5).timeout
