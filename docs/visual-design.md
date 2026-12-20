@@ -1,0 +1,59 @@
+# Visual design
+
+Agreed 2026-12-20. Change this doc first, then the code.
+
+## The four rules
+1. **No colours except the neon accents.** Everything else is soft white, stark black and greys.
+2. **No curves.** Only straight lines and corners. UI boxes are squares, or rectangles with the corners cut off (long hexagons). No plain rectangles, no circles.
+3. **No solid shadows or shading.** Shade only with small dots (halftone, like comic books).
+4. **2D icons have no internal detail**, except a hole, shown only by its edge. White lines have a semi-transparent black inside; black lines have a semi-transparent white inside.
+
+## Players and colours
+- One player is white, the other black.
+- Each player picks a neon accent from a fixed set of about 8, on the players-and-decks screen. Both may pick the same one (black and white already tell them apart).
+- Accents show as edge highlights, the dots on shaded faces, highlights, and later in animations.
+- Who goes first is random: a hexagonal coin flip animation at the start of the match.
+
+## Board
+- 3D board, fixed tilted camera. Cards and UI stay flat (2D).
+- Squares alternate soft white and light grey.
+- Resource spaces are raised tiles with a slight outline.
+- Pass-and-play: the view flips so each player sees from their own side.
+
+## Pieces
+- Simple origami shapes, as simple as possible while still distinct, like chess pieces. No legs.
+- Each piece stands on a base. **The number of sides on the base is the piece's defense** (minimum 3, so defense 0 to 3 shows as a triangle).
+- **The dots of its shading show offense**: 0 dots, 1 plain dots, 2 short lines, 3 triangles, 4 four-point stars, 5 five-point stars, and so on.
+- Greyish models get a pure black or white border (the owner's colour). Created pieces (bugs, extra warriors, canons, fire) have that border dotted.
+- Wounded pieces tip onto their side.
+- Selecting a piece shows its stats as numbers on a small sword and shield icon floating above it.
+- Later: a card's texture can be applied to its model, once cards have art.
+- Card to piece: a universal "fold" animation. The card turns into a ball of shifting polygons that shrinks and resolves into the piece.
+
+### Piece ideas
+Units: Mercenary (paper dagger point-up in a cone), Bulwark (wide creased tower shield), Imperator (triangle figure, three-point crown), Demon (cone with two swept horns), Archivist (open book on its spine), Corrupted (crumpled jagged shape), Gambler (die on one corner), Templar (tall bishop shape with a cross fold), Mariner (paper boat), Saint (slim cone with a floating halo), Jester (three-point floppy hat), Broodlord (lumpy egg-sac dome), Hero (pawn with a cape fold), Machine (boxy turret with a long barrel), Aviator (paper aeroplane), Iterator (abstract knight's head), Architect (set-square triangle with a cut-out), Siege Engineer (block with a crane arm), Hermit (hooded cone), Hornet (diamond body, folded wings, stinger), Cursed (cracked faceted ball with one eye hole), Anomaly (impossible triangle), Bombardier (short mortar angled up), Warrior (pawn with a spear point), Bug (tiny folded beetle).
+
+Buildings (lower and squarer): Bricks and Roads (stacked bricks), Library (standing books), Canon (squat cannon), Ballista (flat crossbow), Camp (tent), Mine (tunnel arch), Nest (bowl of woven strips), Guild Hall (pitched roof with a banner), Graveyard (tombstone), Farm (barn), Temple (stepped pyramid), Fire (folded flame), Stronghold (crenellated tower), Ammo Stockpile (stacked crates), Dark Altar (slab with candle points), Observatory (dome with a telescope).
+
+"Curves" such as the halo, dome and bowl are faceted (made of flat faces).
+
+## Highlights
+- Moves are hexagons, attacks are triangles, squares that are both get a six-point star. Choices use the accent colour.
+- Hovering a piece projects small 3D icons over the board showing its moves and attacks. Slide moves are arrows: lines ending in a hexagon. Arrows or squares that are both move and attack get a six-point star.
+
+## Cards
+- For now a card shows the piece's model. Simple icons later.
+
+## Input
+- Desktop: left click selects, right click confirms.
+- Touch: tap selects, a second tap on the same target confirms. No cursor on touch.
+- Cursor (desktop): two short vertical bars, one above and one below a centre dot, in the player's colour with the opposite-colour outline. A second copy sits exactly on top.
+  - On select, both bars rotate 90 degrees around the dot to sit left and right; the copy rotates the opposite way, so mid-way it briefly reads as four bars in an X, then the two copies overlap again.
+  - On deselect or confirm, it returns to vertical.
+
+## Type
+- A clean geometric sans.
+
+## Order of work
+1. Fold animation and pieces sliding when they move.
+2. Then action and ability animations, then sound.
