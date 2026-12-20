@@ -6,6 +6,7 @@ var main
 var prefix := "/tmp/tut"
 
 func _init() -> void:
+	Settings.force_off = true   # still frames, no animations mid-flight
 	if OS.get_cmdline_user_args().size() > 0:
 		prefix = OS.get_cmdline_user_args()[0]
 	Session.tutorial = true

@@ -216,9 +216,11 @@ func _build_ui() -> void:
 	b_new.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var b_menu := _button(row, "Menu", func(): Session.tutorial = false; get_tree().change_scene_to_file("res://scenes/menu.tscn"))
 	b_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var b_rules := _button(row, "Rules", func(): rulebook.open())
+	var row2 := HBoxContainer.new()
+	right.add_child(row2)
+	var b_rules := _button(row2, "Rules", func(): rulebook.open())
 	b_rules.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var b_settings := _button(row, "Settings", func(): settings.open())
+	var b_settings := _button(row2, "Settings", func(): settings.open())
 	b_settings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Tips.attach(b_settings, "Animation speed, or turn animations off.")
 	_attach_tips({b_new: "Start this game again from the beginning.", b_menu: "Leave this game and go back to the main menu.",

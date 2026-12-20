@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --path . --rendering-method gl_compatibility -s res://tests/screenshot.gd -- out.png
 
 func _init() -> void:
+	Settings.force_off = true   # still frames, no animations mid-flight
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame

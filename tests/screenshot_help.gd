@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --path . --rendering-method gl_compatibility --resolution 1920x1080 -s res://tests/screenshot_help.gd -- /tmp/help
 
 func _init() -> void:
+	Settings.force_off = true   # still frames, no animations mid-flight
 	var prefix: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "/tmp/help"
 	Session.tutorial = false
 	Session.ai = [false, true]

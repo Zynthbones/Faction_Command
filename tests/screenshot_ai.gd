@@ -2,6 +2,7 @@ extends SceneTree
 ## Watches AI vs AI for a few seconds on the real screen, then saves a PNG. Needs xvfb.
 
 func _init() -> void:
+	Settings.force_off = true   # still frames, no animations mid-flight
 	Session.ai = [true, true]
 	Session.decks = [DeckStore.default_decks()[0].cards, DeckStore.default_decks()[2].cards]
 	var main = load("res://scenes/main.tscn").instantiate()

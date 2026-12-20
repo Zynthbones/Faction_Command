@@ -295,13 +295,13 @@ func _sync_pieces() -> void:
 				_shake(entry.node, _shake_delay[p.id], k, false)   # hit but not hurt
 			if entry.cell != c:
 				var node: Node3D = entry.node
-				var tw := node.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 				var wait: float = _move_delay.get(p.id, 0.0)
 				var dur := maxf(T_SLIDE * k, 0.01) if k > 0.0 else 0.0
 				if dur == 0.0:
 					node.position = _piece_pos(c, p)
 					node.rotation_degrees = _piece_rot(p)
 				else:
+					var tw := node.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 					tw.tween_property(node, "position", _piece_pos(c, p), dur).set_delay(wait)
 					tw.tween_property(node, "rotation_degrees", _piece_rot(p), dur).set_delay(wait)
 		entry.cell = c
