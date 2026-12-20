@@ -130,12 +130,18 @@ func test_full_random_games() -> void:
 		while g.phase == GameState.Phase.SETUP and guard < 50:
 			guard += 1
 			resolve_pending(g, rng)
+			if g.mulligan_size(g.current) > 0 and rng.randf() < 0.2:
+				check(g.mulligan(), "mulligan allowed before the first card")
+				check(g.has_unit_in_hand(g.current), "a hand after a mulligan has a unit")
+				continue
 			var idx := -1
+			var want_unit := not g.has_placed_unit(g.current)
 			for h in g.hands[g.current].size():
-				if CardDB.get_card(g.hands[g.current][h]).type != "action":
+				var t: String = CardDB.get_card(g.hands[g.current][h]).type
+				if t != "action" and (t == "unit" or not want_unit):
 					idx = h
 					break
-			if idx >= 0 and (g.setup_placed[g.current] == 0 or rng.randf() < 0.8):
+			if idx >= 0 and (want_unit or rng.randf() < 0.8):
 				var cells := g.setup_cells(g.current)
 				g.setup_place(idx, cells[rng.randi_range(0, cells.size() - 1)])
 			else:
@@ -210,7 +216,44 @@ func test_alternating_setup() -> void:
 	h.new_game(deck.duplicate(), deck.duplicate(), 3, 0)
 	check(not h.setup_done(), "setup: cannot be done with nothing placed")
 	h.hands[0] = ["smite"]
-	check(h.setup_done(), "setup: done allowed with no unit or building in hand")
+	check(h.setup_done(), "setup: done allowed with no unit in hand")
+
+	# A unit is required: a building alone does not let you finish, and the third card must be a unit.
+	var mixed := []
+	for i in 15:
+		mixed.append_array(["library", "bulwark"])
+	var m := GameState.new()
+	m.new_game(mixed.duplicate(), mixed.duplicate(), 4, 0)
+	m.hands[0] = ["library", "camp", "nest", "bulwark", "smite"]
+	m.setup_finished[1] = true
+	check(m.setup_place(0, Vector2i(0, 0)), "setup: a building first is fine")
+	check(not m.setup_done(), "setup: not done without a unit")
+	check(m.setup_place(0, Vector2i(1, 0)), "setup: second building")
+	check(not m.setup_place(0, Vector2i(2, 0)), "setup: third card cannot be a building with no unit placed")
+	check(m.setup_place(1, Vector2i(2, 0)), "setup: third card a unit")
+
+	# Mulligans: first free (5), then 4, 3; not after placing; auto-mulligan when no unit.
+	var u := GameState.new()
+	u.new_game(mixed.duplicate(), mixed.duplicate(), 5, 0)
+	check(u.has_unit_in_hand(0) and u.has_unit_in_hand(1), "opening hands always hold a unit")
+	check(u.mulligan_size(0) == 5 and u.mulligan() and u.hands[0].size() == 5, "first mulligan is free")
+	check(u.mulligan_size(0) == 4 and u.mulligan() and u.hands[0].size() == 4, "second mulligan draws 4")
+	check(u.hands[0].size() + u.decks[0].size() == 30, "mulligan keeps every card")
+	var idx := -1
+	for i in u.hands[0].size():
+		if u.hands[0][i] == "bulwark":
+			idx = i
+	check(u.setup_place(idx, Vector2i(0, 0)), "place after mulligans")
+	check(u.current == 1 and u.mulligan(), "the other player can still mulligan")
+	u.current = 0
+	check(not u.mulligan(), "no mulligan after placing a card")
+	var one_unit := ["bulwark"]
+	for i in 29:
+		one_unit.append("smite")
+	var w := GameState.new()
+	w.new_game(one_unit.duplicate(), one_unit.duplicate(), 9, 0)
+	check(w.hands[0].has("bulwark") and w.hands[1].has("bulwark"), "auto-mulligan finds the only unit")
+	check(w.hands[0].size() == 5, "auto-mulligan keeps the hand size")
 
 
 func test_decks() -> void:

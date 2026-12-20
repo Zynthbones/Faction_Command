@@ -21,6 +21,7 @@ var btn_skip: Button
 var btn_cancel: Button
 
 var btn_done: Button
+var btn_mulligan: Button
 var btn_draw: Button
 var btn_recycle: Button
 var btn_activate: Button
@@ -200,6 +201,7 @@ func _build_ui() -> void:
 	btn_speed = _button(ai_bar, "Speed: Normal", _cycle_speed)
 	btn_speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_done = _button(right, "Done placing", _on_done)
+	btn_mulligan = _button(right, "Mulligan", func(): _send({"t": "mulligan"}); _clear_selection(); _refresh())
 	ability_box = VBoxContainer.new()
 	right.add_child(ability_box)
 	btn_bombard = _button(right, "Shell an empty square", func(): bombard_mode = not bombard_mode; _refresh())
@@ -263,7 +265,8 @@ func _build_ui() -> void:
 	_attach_tips({
 		btn_pause: "Stop or restart the computer players.",
 		btn_speed: "How fast the computer players move.",
-		btn_done: "Stop placing starting cards. You need at least 1 on the board (unless you have no unit or building). The other player keeps placing until they are done.",
+		btn_done: "Stop placing starting cards. You need at least one unit on the board. The other player keeps placing until they are done.",
+		btn_mulligan: "Shuffle your hand into your deck and draw a new one. Only before you place your first card. The first mulligan is free; each later one draws 1 card fewer.",
 		btn_bombard: "Bombardier only: switch between normal attacks and shelling an empty square on its diagonals. Every unit next to that square (not diagonally) is hit at 3.",
 		btn_activate: HelpText.tip("active"),
 		btn_draw: "Draw a card, or 2 if one of your units stands on a resource space. Costs 1 action. Actions gained by discarding cannot draw.",
@@ -539,7 +542,7 @@ func _refresh() -> void:
 		var acting: int = req.player if not req.is_empty() else game.current
 		status_label.text = "AI (Player %d) is %s.   Actions: %d" % [acting + 1, "paused" if paused else "thinking", game.actions_left]
 	elif setup:
-		status_label.text = "Player %d: place a starting card (%d of %d placed). Tap a card, then a grey hexagon in your first two rows (tap again to confirm). Players take turns; press Done placing to stop." % [cur + 1, game.setup_placed[cur], GameState.SETUP_PIECES]
+		status_label.text = "Player %d: place a starting card (%d of %d placed, at least one unit). Tap a card, then a grey hexagon in your first two rows (tap again to confirm). Players take turns; press Done placing to stop." % [cur + 1, game.setup_placed[cur], GameState.SETUP_PIECES]
 	elif playing:
 		status_label.text = "Player %d (%s)   Actions: %d\nDeck %d   Discard %d   Archive %d" % [cur + 1, "white" if cur == 0 else "black", game.actions_left, game.decks[cur].size(), game.discards[cur].size(), game.archives[cur].size()]
 
@@ -571,7 +574,10 @@ func _refresh() -> void:
 	if ai_turn:
 		choosing = true   # hides the action buttons below while the AI plays
 	btn_done.visible = setup and not choosing
-	btn_done.disabled = game.setup_placed[cur] == 0 and game.has_setup_card(cur)
+	btn_done.disabled = not game.has_placed_unit(cur) and game.has_unit_in_hand(cur)
+	btn_mulligan.visible = setup and not choosing and game.mulligan_size(cur) > 0
+	btn_mulligan.disabled = game.current != cur or not game.can_mulligan()
+	btn_mulligan.text = "Mulligan (%s %d)" % ["free, redraw" if game.mulligans[cur] == 0 else "redraw", game.mulligan_size(cur)]
 	for b in [btn_draw, btn_recycle, btn_end, btn_discard, btn_play_action, btn_activate]:
 		b.visible = playing and not choosing
 	btn_draw.disabled = not game.can_draw()

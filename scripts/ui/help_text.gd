@@ -4,8 +4,8 @@ extends RefCounted
 
 ## Short tooltip for each game term. Keys are lower case.
 const GLOSSARY := {
-	"offense": "Offense: how hard a unit hits. If it is higher than the target's defense, the target dies. Otherwise the target is wounded. On the board, the shape of a piece's shading dots shows it.",
-	"defense": "Defense: how hard a unit is to kill. An attack must have higher offense to kill it in one hit. On the board, a unit's base has defense + 2 sides: a triangle is 1, a square 2, a pentagon 3, a hexagon 4. Buildings have no base.",
+	"offense": "Offense: how hard a unit hits. If it is higher than the target's defense, the target dies. Otherwise the target is wounded. Hover over a unit to see it on the sword icon above it.",
+	"defense": "Defense: how hard a unit is to kill. An attack must have higher offense to kill it in one hit. Hover over a unit to see it on the shield icon above it.",
 	"wounded": "Wounded: the unit survived an attack. Any further attack kills it, whatever the offense. Healing removes the wound.",
 	"heal": "Heal: a wounded unit stops being wounded.",
 	"action": "Action: you get 1 per turn. Move, attack, draw, play a card, Activate, or use one Ability. Discard up to 2 cards for 1 extra action each (those extra actions cannot draw).",
@@ -72,7 +72,11 @@ Each player has a 30-card deck of units, buildings and action cards. You start w
 
 The 4 raised squares (B2, B6, F2, F6) are [b]resource spaces[/b]. Hold them to play new cards and draw faster.
 
-At the start, players take turns placing one unit or building from their hand anywhere in their first two rows, the coin-flip winner first. Each places 1 to 3. Press Done placing to stop; the other player then places alone until they are done too."""],
+At the start, players take turns placing one unit or building from their hand anywhere in their first two rows, the coin-flip winner first. Each places 1 to 3, at least one of them a unit. Press Done placing to stop; the other player then places alone until they are done too.
+
+[b]Mulligan[/b]: before placing your first card you may shuffle your hand into your deck and draw again. The first mulligan is free; each later one draws 1 card fewer. A hand with no unit is redrawn automatically, for free.
+
+Decks have 30 cards, at most 3 copies of a card, and at least one unit."""],
 
 	["Your turn", """You get [b]1 action[/b] each turn. There is no draw at the start of the turn.
 
@@ -110,11 +114,10 @@ Action cards take effect, then go to your discard pile."""],
 - Effects hit friendly pieces too, unless the card says "enemy" or "hostile".
 - Only effects that say "may" can be skipped. "Up to" effects can stop early with Done."""],
 
-	["Reading pieces", """- The [b]base[/b] under a unit has [b]defense + 2[/b] sides: triangle 1, square 2, pentagon 3, hexagon 4. Buildings have no base.
-- The [b]dots[/b] of its shading show its [b]offense[/b]: plain dots 1, short lines 2, triangles 3, 4-point stars 4, and so on.
+	["Reading pieces", """- Hover over (or select) a unit to see its numbers above it: the [b]sword[/b] is its [b]offense[/b], the [b]shield[/b] its [b]defense[/b].
 - A [b]dotted border[/b] means a created piece.
 - A wounded piece is shown damaged.
-- Select a piece to see its exact numbers on a sword (offense) and shield (defense) above it."""],
+- Select a piece to see its card, moves and text on the left."""],
 
 	["Moves and highlights", """Select a unit to see where it can go:
 - [b]Hexagon[/b]: move there.

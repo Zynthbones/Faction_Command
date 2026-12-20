@@ -15,7 +15,8 @@ A card game where units fight on a chess-like board. Build a 30-card deck of uni
 - **Select and confirm**: tap (or left click) to select, then tap the same target again (or right click) to confirm.
 - **Play a card**: select a card in your hand, then a grey hexagon on the board. You need a unit on a resource space (the raised tiles) to play cards next to it.
 - **Move and attack**: select one of your units. Hexagons are moves, triangles are attacks, six-point stars are both. Hovering a piece shows its pattern.
-- **Read a piece**: the number of sides on its base is its defense; the dot shapes on its shading show its offense.
+- **Read a piece**: hover over a unit to see its offense (sword) and defense (shield) above it.
+- **Setup**: players take turns placing 1 to 3 starting cards (at least one unit). Before your first card you may mulligan: the first is free, each later one draws 1 fewer. A hand with no unit is redrawn for free.
 - **Pass-and-play**: the view flips to the player whose turn it is.
 
 Full rules: [docs/design.md](docs/design.md). Look and art rules: [docs/visual-design.md](docs/visual-design.md).

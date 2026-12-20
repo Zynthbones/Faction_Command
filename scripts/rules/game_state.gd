@@ -32,7 +32,8 @@ var turn_number: int = 0
 var first_player: int = 0           # who sets up and plays first (coin flip)
 var setup_placed: Array[int] = [0, 0]
 var setup_finished: Array[bool] = [false, false]   # pressed Done, or placed the maximum
-var setup_pass := false             # hand setup to the other player once pending choices resolve
+var setup_pass := false
+var mulligans: Array[int] = [0, 0]  # taken this game; the first is free, each later one draws 1 fewer             # hand setup to the other player once pending choices resolve
 
 var decks: Array = [[], []]         # card ids; draw from the back (top)
 var hands: Array = [[], []]
@@ -81,12 +82,15 @@ func new_game(deck_p1: Array, deck_p2: Array, rng_seed: int = 0, first: int = 0)
 	setup_placed = [0, 0]
 	setup_finished = [false, false]
 	setup_pass = false
+	mulligans = [0, 0]
 	phase = Phase.SETUP
 	current = first_player
 	for p in 2:
 		for i in STARTING_HAND:
 			hands[p].append(decks[p].pop_back())
 	_log("Game start. Players take turns placing up to %d starting cards, Player %d first." % [SETUP_PIECES, first_player + 1])
+	for p in 2:
+		_auto_mulligan(p)
 
 
 static func random_deck(rng_seed: int, size: int = 30, max_copies: int = 3) -> Array:
@@ -124,6 +128,8 @@ func setup_place(hand_index: int, cell: Vector2i) -> bool:
 	var id: String = hands[current][hand_index]
 	if CardDB.get_card(id).type == "action":
 		return false
+	if setup_placed[current] == SETUP_PIECES - 1 and CardDB.get_card(id).type != "unit" and not has_placed_unit(current):
+		return false   # the last starting card must be a unit if none is placed yet
 	hands[current].remove_at(hand_index)
 	_place(id, current, cell)
 	_fx({"k": "play", "p": current, "at": cell, "id": board[cell].id, "card": id})
@@ -137,17 +143,83 @@ func setup_place(hand_index: int, cell: Vector2i) -> bool:
 	return true
 
 
-## Done placing. Needs at least one card placed, unless the hand has no unit or building.
+## Done placing. Needs at least one unit placed (unless no unit is left in hand, which
+## the automatic mulligan and the third-card rule should prevent).
 func setup_done() -> bool:
 	if phase != Phase.SETUP or not pending.is_empty() or setup_finished[current]:
 		return false
-	if setup_placed[current] == 0 and has_setup_card(current):
+	if not has_placed_unit(current) and has_unit_in_hand(current):
 		return false
 	setup_finished[current] = true
 	_log("P%d is done placing." % (current + 1))
 	setup_pass = true
 	_pump()
 	return true
+
+
+func has_placed_unit(player: int) -> bool:
+	for c in board:
+		var p: Dictionary = board[c]
+		if p.owner == player and not p.get("token", false) and card_of(p).type == "unit":
+			return true
+	return false
+
+
+func has_unit_in_hand(player: int) -> bool:
+	for id in hands[player]:
+		if id != CardDB.HIDDEN and CardDB.get_card(id).type == "unit":
+			return true
+	return false
+
+
+## Hand size a mulligan now would draw (0 if it is not allowed).
+func mulligan_size(player: int) -> int:
+	if phase != Phase.SETUP or setup_placed[player] > 0 or setup_finished[player]:
+		return 0
+	return maxi(0, STARTING_HAND - mulligans[player])   # 5, then 4, 3, 2, 1
+
+
+func can_mulligan() -> bool:
+	return pending.is_empty() and mulligan_size(current) > 0
+
+
+## Shuffle the hand into the deck and draw a new one. The first is free; each later one draws 1 fewer.
+func mulligan() -> bool:
+	if not can_mulligan():
+		return false
+	var n := mulligan_size(current)
+	mulligans[current] += 1
+	_redraw(current, n)
+	_log("P%d mulligans and draws %d." % [current + 1, n])
+	_auto_mulligan(current)
+	return true
+
+
+func _redraw(player: int, n: int) -> void:
+	decks[player].append_array(hands[player])
+	hands[player] = []
+	_shuffle(decks[player])
+	for i in mini(n, decks[player].size()):
+		hands[player].append(decks[player].pop_back())
+
+
+## A hand with no unit is redrawn at the same size, for free. Skipped for a hidden (online opponent) hand.
+func _auto_mulligan(player: int) -> void:
+	if hands[player].has(CardDB.HIDDEN) or hands[player].is_empty():
+		return
+	var any_unit := false
+	for id in hands[player] + decks[player]:
+		if CardDB.get_card(id).type == "unit":
+			any_unit = true
+			break
+	if not any_unit:
+		return
+	var tries := 0
+	while not has_unit_in_hand(player) and tries < 100:
+		tries += 1
+		_redraw(player, hands[player].size())
+	if tries > 0:
+		_log("P%d had no unit in hand and redrew for free." % (player + 1))
 
 
 func has_setup_card(player: int) -> bool:
@@ -184,6 +256,7 @@ func clone() -> GameState:
 	g.setup_placed = setup_placed.duplicate()
 	g.setup_finished = setup_finished.duplicate()
 	g.setup_pass = setup_pass
+	g.mulligans = mulligans.duplicate()
 	g.decks = decks.duplicate(true)
 	g.hands = hands.duplicate(true)
 	g.discards = discards.duplicate(true)
@@ -1798,7 +1871,7 @@ func _fx(e: Dictionary) -> void:
 # apply_snapshot() and then resume(). If resume() returns true, it sends its own snapshot back.
 
 const _SYNCED := ["phase", "current", "actions_left", "discards_this_turn", "discard_bonus", "winner",
-	"turn_number", "first_player", "setup_placed", "setup_finished", "setup_pass", "discards", "board", "pending", "delayed",
+	"turn_number", "first_player", "setup_placed", "setup_finished", "setup_pass", "mulligans", "discards", "board", "pending", "delayed",
 	"unit_died_turn", "building_deaths", "log_lines", "fx", "_next_piece_id", "revision"]
 const _PRIVATE := ["decks", "hands", "archives"]
 
@@ -1844,6 +1917,7 @@ func _apply_command(cmd: Dictionary) -> bool:
 		"cancel": return cancel()
 		"place": return setup_place(cmd.i, cmd.c)
 		"setup_done": return setup_done()
+		"mulligan": return mulligan()
 		"move": return do_move(cmd.from, cmd.to)
 		"attack": return do_attack(cmd.from, cmd.to)
 		"ability": return do_ability(cmd.c, cmd.id)
@@ -1883,6 +1957,8 @@ func apply_snapshot(s: Dictionary) -> bool:
 			setup_placed.assign(v)
 		elif f == "setup_finished":
 			setup_finished.assign(v)
+		elif f == "mulligans":
+			mulligans.assign(v)
 		elif f == "log_lines":
 			log_lines.assign(v)
 		else:

@@ -174,6 +174,7 @@ func _gui_input(event: InputEvent) -> void:
 		if c != _hover:
 			_hover = c
 			_draw_hover()
+			_draw_stats()
 
 
 ## Cursor (or last tap) position as -1..1 from the board's centre.
@@ -730,20 +731,22 @@ func _line(parent: Node3D, a: Vector2i, b: Vector2i, col: Color, edge_col: Color
 func _draw_stats() -> void:
 	for ch in _stats.get_children():
 		ch.queue_free()
-	if not GameState.in_bounds(selected):
+	# The hovered piece, or else the selected one.
+	var c := _hover if GameState.in_bounds(_hover) and not game.piece_at(_hover).is_empty() else selected
+	if not GameState.in_bounds(c):
 		return
-	var p := game.piece_at(selected)
+	var p := game.piece_at(c)
 	if p.is_empty():
 		return
 	var card := game.card_of(p)
-	var at := cell_pos(selected) + Vector3(0, top_y(selected) + 1.15, 0)
+	var at := cell_pos(c) + Vector3(0, top_y(c) + 1.15, 0)
 	var holder := Node3D.new()
 	holder.position = at
 	_stats.add_child(holder)
 	var cam_right := _cam.global_transform.basis.x
 	if card.type == "unit":
 		_badge(holder, -cam_right * 0.28, _sword(), str(card.off))
-	_badge(holder, cam_right * 0.28 if card.type == "unit" else Vector3.ZERO, _shield(), str(game.effective_def(selected)))
+	_badge(holder, cam_right * 0.28 if card.type == "unit" else Vector3.ZERO, _shield(), str(game.effective_def(c)))
 
 
 func _badge(parent: Node3D, offset: Vector3, pts: PackedVector2Array, text: String) -> void:
