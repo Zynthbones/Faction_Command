@@ -4,7 +4,7 @@ extends RefCounted
 ## Every part is a frustum (n-sided prism, pyramid or cone) or a box, centred on its own origin
 ## so the border shader can push it outwards. See docs/visual-design.md.
 ##
-## Stats on the model: the base has max(3, DEF) sides; the shading dots show OFF
+## Stats on the model: a unit's base has DEF + 2 sides (buildings have none); the shading dots show OFF
 ## (0 tiny points, 1 dots, 2 lines, 3 triangles, 4+ stars with that many points).
 
 const HALFTONE := preload("res://shaders/halftone.gdshader")
@@ -28,12 +28,18 @@ static func build(card_id: String, owner: int, accent: Color, token := false) ->
 	var edge := Color.BLACK if owner == 0 else Color.WHITE
 	body_mat.set_shader_parameter("crack_color", edge)
 	body_mat.set_shader_parameter("crack_seed", float(card_id.hash() % 97))
-	# Base: one side per point of defense (at least 3).
-	var sides := maxi(3, card.def)
-	_add(root, frustum(sides, 0.4, 0.37, 0.09), Vector3(0, 0.045, 0), Vector3.ZERO, Vector3.ONE, base_mat, edge, token)
+	# Units stand on a base with defense + 2 sides; buildings have none and sit lower by its height.
+	var drop := Vector3.ZERO
+	if card.type == "unit":
+		var sides := maxi(1, card.def) + 2
+		# Forward is +z in piece space. Turn the base so an odd-sided base points a corner forward.
+		var turn := -(90.0 - 180.0 / sides) if sides % 2 == 1 else 0.0
+		_add(root, frustum(sides, 0.4, 0.37, 0.09), Vector3(0, 0.045, 0), Vector3(0, turn, 0), Vector3.ONE, base_mat, edge, token)
+	else:
+		drop = Vector3(0, -0.09, 0)
 	for part in parts(card_id, card.type):
 		var mesh: Mesh = frustum(part[1], part[2], part[3], part[4]) if part[0] == "f" else box(part[1])
-		var pos: Vector3 = part[-3]
+		var pos: Vector3 = part[-3] + drop
 		var rot: Vector3 = part[-2]
 		var scl: Vector3 = part[-1]
 		_add(root, mesh, pos, rot, scl, body_mat, edge, token)

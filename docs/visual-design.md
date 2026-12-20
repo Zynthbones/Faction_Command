@@ -22,7 +22,8 @@ Agreed 2026-12-20. Change this doc first, then the code.
 
 ## Pieces
 - Simple origami shapes, as simple as possible while still distinct, like chess pieces. No legs.
-- Each piece stands on a base. **The number of sides on the base is the piece's defense** (minimum 3, so defense 0 to 3 shows as a triangle).
+- Each unit stands on a base. **The base has defense + 2 sides**: a triangle for 1 defense, a square for 2, a pentagon for 3, a hexagon for 4. Odd-sided bases point a corner forward, toward the enemy's side. The base shows the card's printed defense, not temporary changes.
+- Buildings have no base (they have no defense).
 - **The dots of its shading show offense**: 0 tiny points, 1 plain dots, 2 short lines, 3 triangles, 4 four-point stars, 5 five-point stars, and so on.
 - Greyish models get a pure black or white border (the owner's colour). Created pieces (bugs, extra warriors, canons, fire) have that border dotted.
 - Wounded pieces stay upright and crack like chipped glass: a fine spiderweb of thin straight lines (spokes from an impact point joined by broken rings). Through the cracks a grid of large cubes, alternating the accent and the opposite team colour, drifts slowly past, so the cracks pulse.
@@ -67,7 +68,7 @@ Buildings (lower and squarer): Bricks and Roads (stacked bricks), Library (stand
 
 ## Built so far (first pass, 2026-12-20)
 - 3D board (scripts/ui/board_3d.gd), raised resource tiles, camera flips to the acting human's side (fixed on white's side for AI vs AI).
-- All 41 piece shapes (scripts/ui/piece_models.gd), base sides = DEF, halftone dot shapes = OFF (shaders/halftone.gdshader), black/white border with dotted border for created pieces (shaders/outline.gdshader).
+- All 41 piece shapes (scripts/ui/piece_models.gd), base sides = DEF + 2 (no base for buildings), halftone dot shapes = OFF (shaders/halftone.gdshader), black/white border with dotted border for created pieces (shaders/outline.gdshader).
 - Wounded pieces tip over; moves slide; new pieces use a first version of the fold animation.
 - Highlights: hexagon moves, triangle attacks, star for both, grey hexagons for placing. Hover projects the pattern with slide lines. Selected piece shows sword/shield numbers.
 - Tap or left click arms a target, a second tap or right click confirms.

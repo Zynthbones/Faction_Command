@@ -5,7 +5,7 @@ extends RefCounted
 ## Short tooltip for each game term. Keys are lower case.
 const GLOSSARY := {
 	"offense": "Offense: how hard a unit hits. If it is higher than the target's defense, the target dies. Otherwise the target is wounded. On the board, the shape of a piece's shading dots shows it.",
-	"defense": "Defense: how hard a unit is to kill. An attack must have higher offense to kill it in one hit. On the board, the number of sides on a piece's base shows it (3 sides means 3 or less).",
+	"defense": "Defense: how hard a unit is to kill. An attack must have higher offense to kill it in one hit. On the board, a unit's base has defense + 2 sides: a triangle is 1, a square 2, a pentagon 3, a hexagon 4. Buildings have no base.",
 	"wounded": "Wounded: the unit survived an attack. Any further attack kills it, whatever the offense. Healing removes the wound.",
 	"heal": "Heal: a wounded unit stops being wounded.",
 	"action": "Action: you get 1 per turn. Move, attack, draw, play a card, Activate, or use one Ability. Discard up to 2 cards for 1 extra action each (those extra actions cannot draw).",
@@ -110,7 +110,7 @@ Action cards take effect, then go to your discard pile."""],
 - Effects hit friendly pieces too, unless the card says "enemy" or "hostile".
 - Only effects that say "may" can be skipped. "Up to" effects can stop early with Done."""],
 
-	["Reading pieces", """- The [b]base[/b] under a piece has as many sides as its [b]defense[/b] (at least 3, so a triangle means 3 or less).
+	["Reading pieces", """- The [b]base[/b] under a unit has [b]defense + 2[/b] sides: triangle 1, square 2, pentagon 3, hexagon 4. Buildings have no base.
 - The [b]dots[/b] of its shading show its [b]offense[/b]: plain dots 1, short lines 2, triangles 3, 4-point stars 4, and so on.
 - A [b]dotted border[/b] means a created piece.
 - A wounded piece is shown damaged.
