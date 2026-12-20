@@ -1,10 +1,10 @@
-# Card Board Game
+# Faction Command
 
-A 2D card game like Magic: The Gathering, but units fight on a chess-like grid board. Godot 4.8, GDScript.
+A card game like Magic: The Gathering, but units fight on a chess-like grid board (3D board, flat 2D cards and UI). Godot 4.8, GDScript.
 
 ## Who and how
 - Built by a friend of the account owner, mostly by vibe coding. Explain choices briefly and flag anything that looks off.
-- Rules live in `docs/design.md`. Change the doc first, then the code.
+- Rules live in `docs/design.md`, looks in `docs/visual-design.md`. Change the doc first, then the code.
 
 ## Architecture
 - `scripts/rules/`: pure game logic (state, moves, validation). No nodes, no drawing. It must run headless so pass-and-play, online play and a computer opponent can share it.
