@@ -120,9 +120,14 @@ Action cards
 - The AI is basic: it tries every legal action one step ahead and picks the best-scoring board (material, threats, resource spaces, cards). It can see its own deck order, a small cheat to fix later.
 - Balance runs: `godot --headless --path . -s res://tests/ai_match.gd -- 20 Vanguard Swarm` prints wins and average game length.
 
+## Help for new players
+- Tutorial ("How to play" on the main menu): a scripted 14-step first game on a fixed board. Black passes while you learn; only the highlighted spot can be tapped. It covers reading pieces, moving, wounding then killing, discarding for an action, drawing 2 from a resource space, and playing a unit. After the last step the normal AI plays black.
+- Tooltips: rest the pointer on (or touch and hold) any button, hand card, piece, highlighted square or resource space. Board tips explain offense and defense and say whether an attack would wound or kill. Underlined words in card text show their meaning when tapped.
+- Rulebook: from the main menu and the Rules button in a game. Text lives in `scripts/ui/help_text.gd`; keep it in step with this doc.
+
 ## Built so far
 - All rules above, including every unit, building and action card effect.
-- Pass-and-play, AI opponent, deck builder, first visual pass (see `docs/visual-design.md`).
+- Pass-and-play, AI opponent, deck builder, tutorial, tooltips and rulebook, first visual pass (see `docs/visual-design.md`).
 
 ## Open questions
 - Balance pass now that the basics are playable.

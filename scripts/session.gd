@@ -6,6 +6,7 @@ static var decks: Array = [[], []]
 static var deck_names: Array = ["", ""]
 static var ai: Array = [false, true]
 static var ai_delay := 0.8
+static var tutorial := false      # main.gd runs the scripted tutorial instead of a normal game
 
 ## Neon accents players can pick (the only colours in the game).
 const ACCENTS := [["Cyan", Color("00f0ff")], ["Magenta", Color("ff2bd6")], ["Lime", Color("a6ff00")],

@@ -8,6 +8,7 @@ A card game where units fight on a chess-like board. Build a 30-card deck of uni
 3. Press Play (F5, or Cmd+B on Mac).
 
 ## Play
+- **New here?** Pick "How to play" on the main menu for a short tutorial. The Rules button (main menu or in a game) opens the rulebook, and holding the pointer or a finger on anything shows a tooltip.
 - **Main menu**: Play, or Deck builder to make your own decks.
 - **Choose players and decks**: pick Human or AI, a deck and a neon accent colour for each player. A coin flip decides who goes first.
 - **Select and confirm**: tap (or left click) to select, then tap the same target again (or right click) to confirm.
