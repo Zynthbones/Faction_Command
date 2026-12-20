@@ -29,6 +29,8 @@ var hover_t := 0.0:          # 0 resting, 1 fully popped out
 		queue_redraw()
 
 var _tween: Tween
+var _on := false                 # hover target (the tween may still be on its way)
+static var _hovered: CardFace    # the one popped-out card; others ignore the pointer meanwhile
 var _font: Font = preload("res://fonts/Outfit.ttf")
 
 
@@ -40,10 +42,24 @@ func _ready() -> void:
 
 
 func _hover(on: bool) -> void:
+	if on == _on:
+		return
+	_on = on
+	if on:
+		_hovered = self
+	elif _hovered == self:
+		_hovered = null
 	if _tween:
 		_tween.kill()
 	_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(self, "hover_t", 1.0 if on else 0.0, 0.18 if on else 0.14)
+
+
+## Show this card popped out at once (used when the hand is rebuilt under the pointer).
+func pop_now() -> void:
+	_on = true
+	_hovered = self
+	hover_t = 1.0
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -52,9 +68,10 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-## The card's current shape in local coordinates.
-func _shape_rect() -> Rect2:
-	var t := hover_t
+## The card's shape in local coordinates at hover amount t (default: now).
+func _shape_rect(t := -1.0) -> Rect2:
+	if t < 0.0:
+		t = hover_t
 	var w := REST + GROW_W * t
 	var h := REST + GROW_H * t
 	var lift := LIFT * t + (14.0 if selected else 0.0)
@@ -63,9 +80,21 @@ func _shape_rect() -> Rect2:
 	return Rect2(cx - w / 2.0, bottom - h, w, h)
 
 
-## Hover follows the drawn shape, so the popped-out card keeps the mouse.
+## Dead zone against flicker: a card pops out only when the pointer is well inside its resting
+## octagon, then stays out while the pointer is anywhere over its resting spot or its fully
+## popped shape (and the gap between them). While one card is out, the others ignore the pointer.
 func _has_point(point: Vector2) -> bool:
-	return _shape_rect().has_point(point) or Rect2(Vector2.ZERO, size).has_point(point) and hover_t < 0.5
+	if _hovered != null and _hovered != self and is_instance_valid(_hovered):
+		return false
+	var rest := Rect2(Vector2.ZERO, size)
+	if not _on:
+		return rest.grow(-12.0).has_point(point)
+	return rest.merge(_shape_rect(1.0)).grow(6.0).has_point(point)
+
+
+func _exit_tree() -> void:
+	if _hovered == self:
+		_hovered = null
 
 
 ## Octagon with corners cut so that a square box gives a regular octagon.

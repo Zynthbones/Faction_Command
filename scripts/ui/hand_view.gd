@@ -41,7 +41,7 @@ func show_cards(hand: Array, archive: Array, sel_hand: int, sel_archive: int, wh
 		f.pressed.connect(func(): card_pressed.emit(f.index, f.archive))
 		add_child(f)
 		if "%s:%d:%s" % [f.card_id, f.index, f.archive] == hovered:
-			f.hover_t = 1.0      # keep a card popped out across refreshes
+			f.pop_now()      # keep a card popped out across refreshes
 		if tip_of.is_valid():
 			Tips.attach(f, tip_of.call(CardDB.get_card(e[0])))
 	_layout()
