@@ -2,12 +2,15 @@ extends Control
 ## Game screen for pass-and-play, AI and online games. Presentation and input only: every
 ## rule lives in GameState, and every player input goes through _send().
 
+signal refreshed   # after every _refresh (the tutorial listens)
+
 var game := GameState.new()
 var board: Board3D
 var detail: CardDetail
 var status_label: Label
 var log_label: RichTextLabel
 var hand_box: HBoxContainer
+var icons: PieceIcons
 
 var prompt_panel: PanelContainer
 var prompt_title: Label
@@ -51,6 +54,10 @@ var btn_speed: Button
 const SPEEDS := [[1.6, "Slow"], [0.8, "Normal"], [0.25, "Fast"]]
 var speed_i := 1
 
+# Help
+var rulebook: Rulebook
+var tutorial: Tutorial
+
 
 func _ready() -> void:
 	theme = UiTheme.make()
@@ -60,12 +67,18 @@ func _ready() -> void:
 	ai_timer.one_shot = true
 	ai_timer.timeout.connect(_ai_step)
 	add_child(ai_timer)
+	icons = PieceIcons.new()
+	add_child(icons)
+	icons.icons_ready.connect(_fill_hand)
 	_build_ui()
 	if Session.online:
 		var mp := get_tree().get_multiplayer() as SceneMultiplayer
 		mp.peer_packet.connect(_on_packet)
 		mp.peer_disconnected.connect(_on_opponent_left)
 		mp.server_disconnected.connect(func(): _on_opponent_left(1))
+	if Session.tutorial:
+		tutorial = Tutorial.new(self)
+		add_child(tutorial)
 	_new_game()
 
 
@@ -79,6 +92,13 @@ func _new_game() -> void:
 		_refresh()
 		if not Net.is_host:
 			Net.send(get_tree(), {"t": "ready"})   # the host answers with its latest game
+		return
+	if tutorial != null and tutorial.scripted:
+		tutorial.start()
+		detail.clear()
+		_clear_selection()
+		_shown_player = 0
+		_refresh()
 		return
 	var d1: Array = Session.decks[0] if not Session.decks[0].is_empty() else GameState.random_deck(randi())
 	var d2: Array = Session.decks[1] if not Session.decks[1].is_empty() else GameState.random_deck(randi())
@@ -192,8 +212,12 @@ func _build_ui() -> void:
 	var b_new := _button(row, "Restart", _new_game)
 	b_new.visible = not Session.online   # a restart would need both players to agree
 	b_new.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var b_menu := _button(row, "Menu", func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	var b_menu := _button(row, "Menu", func(): Session.tutorial = false; get_tree().change_scene_to_file("res://scenes/menu.tscn"))
 	b_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var b_rules := _button(row, "Rules", func(): rulebook.open())
+	b_rules.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_attach_tips({b_new: "Start this game again from the beginning.", b_menu: "Leave this game and go back to the main menu.",
+		b_rules: "Open the rulebook."})
 	log_label = RichTextLabel.new()
 	log_label.scroll_following = true
 	log_label.custom_minimum_size = Vector2(0, 260)
@@ -230,12 +254,47 @@ func _build_ui() -> void:
 	overlay_button.pressed.connect(_on_overlay_pressed)
 	ov.add_child(overlay_button)
 
+	_attach_tips({
+		btn_pause: "Stop or restart the computer players.",
+		btn_speed: "How fast the computer players move.",
+		btn_done: "Finish placing your starting cards (1 to 3).",
+		btn_bombard: "Bombardier only: switch between normal attacks and shelling an empty square on its diagonals. Every unit next to that square (not diagonally) is hit at 3.",
+		btn_activate: HelpText.tip("active"),
+		btn_draw: "Draw a card, or 2 if one of your units stands on a resource space. Costs 1 action. Actions gained by discarding cannot draw.",
+		btn_recycle: "Only while you hold 2 or more resource spaces: put the bottom 2 cards of your discard pile into your deck and shuffle. Costs 1 action.",
+		btn_discard: "Discard the selected card for 1 extra action. Up to 2 a turn.",
+		btn_play_action: "Play the selected action card. Costs 1 action; it goes to your discard pile afterwards.",
+		btn_end: "End your turn now, giving up any actions you have left.",
+		btn_finish: "Stop picking and use what you have picked so far.",
+		btn_skip: "Decline this effect (only effects that say \"may\").",
+		btn_cancel: "Take this back. You get the action back.",
+	})
+	var bt := BoardTips.new(self, board)
+	add_child(bt)
+
+	rulebook = Rulebook.new()
+	rulebook.visible = false
+	add_child(rulebook)
+
 	coin = CoinFlip.new()
 	add_child(coin)
 	coin.finished.connect(func(): intro = false; _refresh())
 	if not OS.has_feature("mobile"):
 		cursor = CursorOverlay.new()
 		add_child(cursor)
+
+
+func _attach_tips(tips: Dictionary) -> void:
+	for c in tips:
+		Tips.attach(c, tips[c])
+
+
+## Tooltip for a card: name, type, stats and text.
+static func card_tip(card: Dictionary) -> String:
+	var s := "[b]%s[/b]  (%s)" % [card.name, card.type.capitalize()]
+	if card.type == "unit":
+		s += "\nOffense %d   Defense %d" % [card.off, card.def]
+	return s + "\n" + card.text
 
 
 func _button(parent: Control, text: String, cb: Callable) -> Button:
@@ -516,21 +575,13 @@ func _refresh() -> void:
 		for a in game.abilities_at(selected_cell):
 			var b := _button(ability_box, "Use %s (1 action)" % a[1], _on_ability.bind(selected_cell, a[0]))
 			b.disabled = not can_act
+			Tips.attach(b, HelpText.tip("ability") + "\n\n" + game.card_of(game.piece_at(selected_cell)).text)
 		if game.piece_at(selected_cell).card == "bombardier":
 			btn_bombard.visible = true
 			btn_bombard.text = "Back to normal moves" if bombard_mode else "Shell an empty square"
 
-	# Hand and archive
-	for ch in hand_box.get_children():
-		ch.queue_free()
-	for i in game.hands[cur].size():
-		_hand_button(game.hands[cur][i], i, false, i == selected_hand)
-	if not game.archives[cur].is_empty():
-		var l := Label.new()
-		l.text = "Archive%s:" % ("" if game.has_library(cur) else " (needs a library)")
-		hand_box.add_child(l)
-		for i in game.archives[cur].size():
-			_hand_button(game.archives[cur][i], i, true, i == selected_archive)
+	detail.default_owner = cur
+	_fill_hand()
 
 	# Board highlights
 	board.selected = selected_cell
@@ -568,7 +619,10 @@ func _refresh() -> void:
 		cursor.selected = GameState.in_bounds(selected_cell) or GameState.in_bounds(armed_cell) or selected_hand >= 0 or selected_archive >= 0
 
 	log_label.text = "\n".join(game.log_lines.slice(maxi(0, game.log_lines.size() - 60)))
+	if tutorial != null:
+		ai_bar.visible = false
 	_schedule_ai()
+	refreshed.emit()
 
 
 # ---------------------------------------------------------------- AI
@@ -618,6 +672,21 @@ func _cycle_speed() -> void:
 	_refresh()
 
 
+## Hand and archive cards of the player whose hand is shown.
+func _fill_hand() -> void:
+	var cur := _viewer()
+	for ch in hand_box.get_children():
+		ch.queue_free()
+	for i in game.hands[cur].size():
+		_hand_button(game.hands[cur][i], i, false, i == selected_hand)
+	if not game.archives[cur].is_empty():
+		var l := Label.new()
+		l.text = "Archive%s:" % ("" if game.has_library(cur) else " (needs a library)")
+		hand_box.add_child(l)
+		for i in game.archives[cur].size():
+			_hand_button(game.archives[cur][i], i, true, i == selected_archive)
+
+
 func _hand_button(id: String, i: int, archive: bool, pressed: bool) -> void:
 	var card := CardDB.get_card(id)
 	var b := Button.new()
@@ -626,7 +695,20 @@ func _hand_button(id: String, i: int, archive: bool, pressed: bool) -> void:
 	b.button_pressed = pressed
 	var stats: String = "Off %d / Def %d" % [card.off, card.def] if card.type == "unit" else card.type.capitalize()
 	b.text = "%s\n%s" % [card.name, stats]
+	b.icon = icons.icon(id, _viewer())
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.add_theme_font_size_override("font_size", 20)
+	# Mid-grey card face so both white and black icons show; the accent edge marks the picked card.
+	var accent := Session.accent(_viewer())
+	b.add_theme_stylebox_override("normal", HexStyleBox.new(Color(0.36, 0.36, 0.37), Color(0.6, 0.6, 0.6), 2.0))
+	b.add_theme_stylebox_override("hover", HexStyleBox.new(Color(0.42, 0.42, 0.43), UiTheme.SOFT_WHITE, 2.0))
+	b.add_theme_stylebox_override("pressed", HexStyleBox.new(Color(0.36, 0.36, 0.37), accent, 5.0))
+	b.add_theme_stylebox_override("hover_pressed", HexStyleBox.new(Color(0.42, 0.42, 0.43), accent, 5.0))
+	for c in ["font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(c, UiTheme.SOFT_WHITE)
 	if archive:
 		b.modulate = Color(0.8, 0.8, 0.8)
 	b.pressed.connect(_on_hand_pressed.bind(i, archive))
+	Tips.attach(b, card_tip(card))
 	hand_box.add_child(b)

@@ -32,6 +32,8 @@ var edit_original_name := ""
 var filter := "all"
 
 var _decks: Array = []
+var _gallery_btn: Button      # debug button, home page only
+var _rulebook: Rulebook
 
 
 func _ready() -> void:
@@ -52,6 +54,9 @@ func _ready() -> void:
 	mp.connection_failed.connect(func(): online_status.text = "Could not connect. Check the code, and that the host is still waiting.")
 	mp.peer_packet.connect(_on_packet)
 	Net.close(get_tree())
+	_rulebook = Rulebook.new()
+	_rulebook.visible = false
+	add_child(_rulebook)
 	_show("home")
 
 
@@ -85,6 +90,8 @@ func _show(name: String) -> void:
 	_decks = DeckStore.all_decks()
 	for k in pages:
 		pages[k].visible = k == name
+	if _gallery_btn:
+		_gallery_btn.visible = name == "home"
 	match name:
 		"play": _refresh_play()
 		"online": _refresh_online()
@@ -104,8 +111,27 @@ func _build_home() -> Control:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_button(v, "Play", func(): _show("play"), 520)
 	_button(v, "Play online", func(): _show("online"), 520)
+	_button(v, "How to play (tutorial)", _start_tutorial, 520)
+	_button(v, "Rulebook", func(): _rulebook.open(), 520)
 	_button(v, "Deck builder", func(): _show("decks"), 520)
+	# Debug: small gallery button at the right edge for looking at every piece model.
+	var gallery := Button.new()
+	gallery.text = "Model gallery"
+	gallery.add_theme_font_size_override("font_size", 20)
+	gallery.custom_minimum_size = Vector2(200, 56)
+	gallery.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	gallery.offset_left = -224
+	gallery.offset_right = -24
+	gallery.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/gallery.tscn"))
+	add_child(gallery)
+	_gallery_btn = gallery
 	return page
+
+
+func _start_tutorial() -> void:
+	Session.tutorial = true
+	Session.online = false
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
 # ---------------------------------------------------------------- play
@@ -186,6 +212,7 @@ func _start_game() -> void:
 		Session.ai[p] = who_pickers[p].selected == 1
 		Session.deck_names[p] = d.name
 	Session.online = false
+	Session.tutorial = false
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
@@ -335,6 +362,7 @@ func _start_online(seat: int, d: Dictionary, first: int, opp_size: int, opp_acce
 	Session.ai = [false, false]
 	Session.accents[seat] = online_accent.selected
 	Session.accents[1 - seat] = clampi(opp_accent, 0, Session.ACCENTS.size() - 1)
+	Session.tutorial = false
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 

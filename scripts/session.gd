@@ -6,6 +6,7 @@ static var decks: Array = [[], []]
 static var deck_names: Array = ["", ""]
 static var ai: Array = [false, true]
 static var ai_delay := 0.8
+static var tutorial := false      # main.gd runs the scripted tutorial instead of a normal game
 
 ## Online play (see Net): this computer's seat (0 = Player 1, white; 1 = Player 2, black),
 ## who goes first, and how many cards the opponent's deck has.

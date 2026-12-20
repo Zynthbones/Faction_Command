@@ -5,7 +5,7 @@ extends RefCounted
 ## so the border shader can push it outwards. See docs/visual-design.md.
 ##
 ## Stats on the model: the base has max(3, DEF) sides; the shading dots show OFF
-## (0 none, 1 dots, 2 lines, 3 triangles, 4+ stars with that many points).
+## (0 tiny points, 1 dots, 2 lines, 3 triangles, 4+ stars with that many points).
 
 const HALFTONE := preload("res://shaders/halftone.gdshader")
 const OUTLINE := preload("res://shaders/outline.gdshader")
@@ -26,6 +26,8 @@ static func build(card_id: String, owner: int, accent: Color, token := false) ->
 	var body_mat := material(WHITE_BODY if owner == 0 else BLACK_BODY, accent, card.off)
 	var base_mat := material(WHITE_BASE if owner == 0 else BLACK_BASE, accent, card.off)
 	var edge := Color.BLACK if owner == 0 else Color.WHITE
+	body_mat.set_shader_parameter("crack_color", edge)
+	body_mat.set_shader_parameter("crack_seed", float(card_id.hash() % 97))
 	# Base: one side per point of defense (at least 3).
 	var sides := maxi(3, card.def)
 	_add(root, frustum(sides, 0.4, 0.37, 0.09), Vector3(0, 0.045, 0), Vector3.ZERO, Vector3.ONE, base_mat, edge, token)
@@ -65,7 +67,15 @@ static func _add(root: Node3D, mesh: Mesh, pos: Vector3, rot: Vector3, scl: Vect
 	mi.position = pos
 	mi.rotation_degrees = rot
 	mi.scale = scl
+	m.set_shader_parameter("part_xform", Projection(mi.transform))
 	root.add_child(mi)
+
+
+## Wounded pieces show cracks (see halftone.gdshader).
+static func set_wounded(root: Node3D, wounded: bool) -> void:
+	for mi in root.get_children():
+		if mi is MeshInstance3D and mi.material_override is ShaderMaterial:
+			(mi.material_override as ShaderMaterial).set_shader_parameter("wounded", wounded)
 
 
 # ---------------------------------------------------------------- meshes
