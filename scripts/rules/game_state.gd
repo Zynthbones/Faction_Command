@@ -40,6 +40,7 @@ var delayed: Array = []             # Charge Gun shots
 var unit_died_turn := -1            # for Mugging
 var building_deaths: Array = []     # [{turn, cell}] for Arson
 var log_lines: Array[String] = []
+var quiet := false                  # clones made by the AI skip logging
 
 var _next_piece_id := 1
 var _rng := RandomNumberGenerator.new()
@@ -128,6 +129,32 @@ func setup_done() -> bool:
 		_start_turn()
 		_pump()
 	return true
+
+
+## A full copy of the game, for an AI to try moves on. The copy does not keep the log.
+func clone() -> GameState:
+	var g := GameState.new()
+	g.phase = phase
+	g.current = current
+	g.actions_left = actions_left
+	g.discards_this_turn = discards_this_turn
+	g.winner = winner
+	g.turn_number = turn_number
+	g.setup_placed = setup_placed.duplicate()
+	g.decks = decks.duplicate(true)
+	g.hands = hands.duplicate(true)
+	g.discards = discards.duplicate(true)
+	g.archives = archives.duplicate(true)
+	g.board = board.duplicate(true)
+	g.pending = pending.duplicate(true)
+	g.delayed = delayed.duplicate(true)
+	g.unit_died_turn = unit_died_turn
+	g.building_deaths = building_deaths.duplicate(true)
+	g._next_piece_id = _next_piece_id
+	g._rng.seed = _rng.seed
+	g._rng.state = _rng.state
+	g.quiet = true
+	return g
 
 
 # ================================================================ queries
@@ -1539,4 +1566,5 @@ func _shuffle(arr: Array) -> void:
 
 
 func _log(s: String) -> void:
-	log_lines.append(s)
+	if not quiet:
+		log_lines.append(s)

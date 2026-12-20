@@ -77,8 +77,8 @@ func _draw_piece(c: Vector2i, piece: Dictionary, font: Font, cs: float) -> void:
 		draw_rect(r, col)
 		if token:
 			for i in 4:
-				var a := r.position + [Vector2.ZERO, Vector2(r.size.x, 0), r.size, Vector2(0, r.size.y)][i]
-				var b := r.position + [Vector2(r.size.x, 0), r.size, Vector2(0, r.size.y), Vector2.ZERO][i]
+				var a: Vector2 = r.position + [Vector2.ZERO, Vector2(r.size.x, 0), r.size, Vector2(0, r.size.y)][i]
+				var b: Vector2 = r.position + [Vector2(r.size.x, 0), r.size, Vector2(0, r.size.y), Vector2.ZERO][i]
 				draw_dashed_line(a, b, edge, 3.0, 10.0)
 		else:
 			draw_rect(r, edge, false, 3.0)

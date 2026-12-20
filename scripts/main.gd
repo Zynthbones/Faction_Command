@@ -34,12 +34,27 @@ var selected_cell := Vector2i(-1, -1)
 var bombard_mode := false
 var _shown_player := -1
 
+# AI
+var ai: Array = [false, false]
+var paused := false
+var ai_timer: Timer
+var ai_bar: HBoxContainer
+var btn_pause: Button
+var btn_speed: Button
+const SPEEDS := [[1.6, "Slow"], [0.8, "Normal"], [0.25, "Fast"]]
+var speed_i := 1
+
 
 func _ready() -> void:
 	var t := Theme.new()
 	t.default_font_size = 26
 	theme = t
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	ai = Session.ai.duplicate()
+	ai_timer = Timer.new()
+	ai_timer.one_shot = true
+	ai_timer.timeout.connect(_ai_step)
+	add_child(ai_timer)
 	_build_ui()
 	_new_game()
 
@@ -50,6 +65,7 @@ func _new_game() -> void:
 	game.new_game(d1, d2)
 	_clear_selection()
 	_shown_player = -1
+	paused = false
 	detail.clear()
 	_refresh()
 
@@ -135,6 +151,12 @@ func _build_ui() -> void:
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 8)
 	right_scroll.add_child(right)
+	ai_bar = HBoxContainer.new()
+	right.add_child(ai_bar)
+	btn_pause = _button(ai_bar, "Pause AI", func(): paused = not paused; _refresh())
+	btn_pause.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_speed = _button(ai_bar, "Speed: Normal", _cycle_speed)
+	btn_speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_done = _button(right, "Done placing", _on_done)
 	ability_box = VBoxContainer.new()
 	right.add_child(ability_box)
@@ -205,6 +227,9 @@ func _after_action() -> void:
 
 
 func _on_cell_tapped(c: Vector2i) -> void:
+	if _ai_turn():
+		_show_piece(c)
+		return
 	var req := game.current_request()
 	if not req.is_empty():
 		if req.kind == "cell" and req.options.has(c):
@@ -248,6 +273,8 @@ func _on_cell_tapped(c: Vector2i) -> void:
 
 
 func _on_hand_pressed(i: int, archive: bool) -> void:
+	if _ai_turn():
+		return
 	selected_cell = Vector2i(-1, -1)
 	bombard_mode = false
 	if archive:
@@ -313,14 +340,15 @@ func _show_piece(c: Vector2i) -> void:
 
 
 func _refresh() -> void:
-	var cur := game.current
 	var req := game.current_request()
-	# Overlay: hide the next player's hand until they tap.
+	var cur := _viewer()
+	var ai_turn := _ai_turn()
+	# Overlay: in pass-and-play, hide the next player's hand until they tap.
 	if game.phase == GameState.Phase.OVER:
 		overlay.visible = true
 		overlay_label.text = "Player %d wins!" % (game.winner + 1)
 		overlay_button.text = "Back to menu"
-	elif _shown_player != cur:
+	elif not ai[0] and not ai[1] and _shown_player != cur:
 		overlay.visible = true
 		overlay_label.text = "Pass to Player %d" % (cur + 1)
 		overlay_button.text = "Player %d: tap to start" % (cur + 1)
@@ -330,13 +358,19 @@ func _refresh() -> void:
 	var setup := game.phase == GameState.Phase.SETUP
 	var playing := game.phase == GameState.Phase.PLAY
 	var choosing := not req.is_empty()
-	if setup:
+	ai_bar.visible = ai[0] or ai[1]
+	btn_pause.text = "Resume AI" if paused else "Pause AI"
+	btn_speed.text = "Speed: " + SPEEDS[speed_i][1]
+	if ai_turn:
+		var acting: int = req.player if not req.is_empty() else game.current
+		status_label.text = "AI (Player %d) is %s.   Actions: %d" % [acting + 1, "paused" if paused else "thinking", game.actions_left]
+	elif setup:
 		status_label.text = "Player %d: place starting cards (%d of %d). Tap a card, then a green square in your first two rows." % [cur + 1, game.setup_placed[cur], GameState.SETUP_PIECES]
 	elif playing:
 		status_label.text = "Player %d (%s)   Actions: %d\nDeck %d   Discard %d   Archive %d" % [cur + 1, "blue" if cur == 0 else "red", game.actions_left, game.decks[cur].size(), game.discards[cur].size(), game.archives[cur].size()]
 
 	# Choice prompt
-	prompt_panel.visible = choosing
+	prompt_panel.visible = choosing and not ai_turn
 	for ch in prompt_options.get_children():
 		ch.queue_free()
 	if choosing:
@@ -360,6 +394,8 @@ func _refresh() -> void:
 	elif selected_archive >= 0 and selected_archive < game.archives[cur].size():
 		sel_card = CardDB.get_card(game.archives[cur][selected_archive])
 	var can_act := game.can_act()
+	if ai_turn:
+		choosing = true   # hides the action buttons below while the AI plays
 	btn_done.visible = setup and not choosing
 	btn_done.disabled = game.setup_placed[cur] == 0
 	for b in [btn_draw, btn_end, btn_discard, btn_play_action, btn_activate]:
@@ -399,8 +435,8 @@ func _refresh() -> void:
 	board.attacks = []
 	board.places = []
 	board.choices = []
-	if choosing:
-		if req.kind == "cell":
+	if not req.is_empty():
+		if req.kind == "cell" and not ai_turn:
 			board.choices = req.options
 	else:
 		var p := game.piece_at(selected_cell)
@@ -418,6 +454,52 @@ func _refresh() -> void:
 	board.queue_redraw()
 
 	log_label.text = "\n".join(game.log_lines.slice(maxi(0, game.log_lines.size() - 60)))
+	_schedule_ai()
+
+
+# ---------------------------------------------------------------- AI
+
+## Whose hand to show: the human's when one player is human, otherwise whoever is acting.
+func _viewer() -> int:
+	if ai[0] != ai[1]:
+		return 0 if not ai[0] else 1
+	return game.current
+
+
+func _acting_player() -> int:
+	var req := game.current_request()
+	return req.player if not req.is_empty() else game.current
+
+
+func _ai_turn() -> bool:
+	return game.phase != GameState.Phase.OVER and ai[_acting_player()]
+
+
+func _schedule_ai() -> void:
+	if _ai_turn() and not paused and ai_timer.is_stopped():
+		ai_timer.start(SPEEDS[speed_i][0])
+
+
+func _ai_step() -> void:
+	if not _ai_turn() or paused:
+		return
+	var who := _acting_player()
+	var cmd := AI.next_command(game, who)
+	if cmd.is_empty() or not AI.apply(game, cmd):
+		# Nothing sensible to do: end the turn so play continues.
+		if game.phase == GameState.Phase.PLAY and game.pending.is_empty():
+			game.end_turn()
+		elif game.phase == GameState.Phase.SETUP and game.pending.is_empty():
+			game.setup_done()
+		elif not game.pending.is_empty():
+			game.skip()
+	_clear_selection()
+	_refresh()
+
+
+func _cycle_speed() -> void:
+	speed_i = (speed_i + 1) % SPEEDS.size()
+	_refresh()
 
 
 func _hand_button(id: String, i: int, archive: bool, pressed: bool) -> void:

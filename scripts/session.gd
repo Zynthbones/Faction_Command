@@ -4,3 +4,5 @@ extends RefCounted
 
 static var decks: Array = [[], []]
 static var deck_names: Array = ["", ""]
+static var ai: Array = [false, true]
+static var ai_delay := 0.8

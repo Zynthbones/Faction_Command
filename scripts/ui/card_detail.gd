@@ -23,8 +23,6 @@ func show_card(card: Dictionary, wounded := false, owner := -1) -> void:
 	if card.type == "unit":
 		s += "Offense %d   Defense %d\n" % [card.off, card.def]
 	s += "\n" + card.text
-	if card.type == "action":
-		s += "\n\n[i]Action effects are not built yet.[/i]"
 	if card.notes != "":
 		s += "\n\n[color=#e0a800]Note: %s[/color]" % card.notes
 	label.text = s

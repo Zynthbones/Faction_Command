@@ -113,6 +113,18 @@ Buildings
 6. Turn 1 (the first player's first turn) has no draw.
 7. Buildings have no defense in the doc, so how they are destroyed is open.
 
+## Action cards (built 2026-12-20): my readings, please correct
+- Playing an action card costs the action up front; cancelling before the last pick returns the card and the action.
+- Swap rotates the picked units' positions. Transform replaces a unit with a same-type card from your hand.
+- Arson places fire on the square nearest a destroyed building. Banish returns non-created units to their owner's hand.
+- Shield lasts until the caster's next turn. Hermit triggers only on your own action cards.
+- Guild Hall: when it triggers, choose to draw a card or play an action card free.
+
+## Computer opponent (built 2026-12-20)
+- Pick Human or AI for each player on the "Choose players and decks" screen. AI vs AI shows Pause/Resume and a speed button (Slow, Normal, Fast).
+- The AI is basic: it tries every legal action one step ahead and picks the best-scoring board (material, threats, resource spaces, cards). It can see its own deck order, a small cheat to fix later.
+- Balance runs: `godot --headless --path . -s res://tests/ai_match.gd -- 20 Vanguard Swarm` prints wins and average game length.
+
 ## Open questions
 - Some buildings say "Action -" (Canon, Ballista, Nest). Read as "Ability -" unless told otherwise.
 - Do buildings have defense or hit points?

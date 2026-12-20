@@ -5,6 +5,7 @@ var pages: Dictionary = {}
 
 # Play page
 var deck_pickers: Array[OptionButton] = []
+var who_pickers: Array[OptionButton] = []
 var play_error: Label
 
 # Deck list page
@@ -87,7 +88,7 @@ func _build_home() -> Control:
 	c.add_child(v)
 	var t := _title(v, "Card Board Game", 72)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_button(v, "Play (pass and play)", func(): _show("play"), 520)
+	_button(v, "Play", func(): _show("play"), 520)
 	_button(v, "Deck builder", func(): _show("decks"), 520)
 	return page
 
@@ -101,7 +102,7 @@ func _build_play() -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 20)
 	c.add_child(v)
-	_title(v, "Choose decks")
+	_title(v, "Choose players and decks")
 	for p in 2:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 20)
@@ -110,6 +111,13 @@ func _build_play() -> Control:
 		l.text = "Player %d (%s)" % [p + 1, "blue" if p == 0 else "red"]
 		l.custom_minimum_size = Vector2(280, 0)
 		row.add_child(l)
+		var who := OptionButton.new()
+		who.custom_minimum_size = Vector2(200, 80)
+		who.add_item("Human")
+		who.add_item("AI")
+		who.select(1 if Session.ai[p] else 0)
+		row.add_child(who)
+		who_pickers.append(who)
 		var ob := OptionButton.new()
 		ob.custom_minimum_size = Vector2(520, 80)
 		row.add_child(ob)
@@ -151,6 +159,7 @@ func _start_game() -> void:
 			play_error.text = "Player %d's deck \"%s\": %s" % [p + 1, d.name, err]
 			return
 		Session.decks[p] = d.cards.duplicate()
+		Session.ai[p] = who_pickers[p].selected == 1
 		Session.deck_names[p] = d.name
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 

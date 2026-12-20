@@ -15,3 +15,4 @@ A 2D card game like Magic: The Gathering, but units fight on a chess-like grid b
 - Headless load check: `godot --headless --path . --quit` must print no errors.
 - Rules tests: `godot --headless --path . -s res://tests/test_rules.gd` must print "all passed".
 - Screenshot (needs xvfb): `xvfb-run godot --path . --rendering-method gl_compatibility --resolution 1920x1080 -s res://tests/screenshot.gd -- /tmp/shot.png`.
+- AI balance run: `godot --headless --path . -s res://tests/ai_match.gd -- <games> <deckA> <deckB>`.
