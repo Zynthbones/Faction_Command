@@ -18,6 +18,7 @@ const MAX_DISCARDS_PER_TURN := 2
 const ORTHO_DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const ALL_DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 	Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
+const FREE_ABILITIES := ["exhume"]   # abilities that cost no action
 const LIBRARIES := ["library", "observatory", "archivist"]
 
 enum Phase { SETUP, PLAY, OVER }
@@ -632,10 +633,12 @@ func do_ability(c: Vector2i, effect_id: String) -> bool:
 			ok = true
 	if not ok:
 		return false
-	_use_action()
+	var free := FREE_ABILITIES.has(effect_id)
+	if not free:
+		_use_action()
 	_log("P%d uses %s." % [current + 1, _effect_name(board[c].card, effect_id)])
 	pending.append({"kind": effect_id, "player": current, "src": c, "card": board[c].card,
-		"picks": [], "data": {}, "optional": false, "refund": true})
+		"picks": [], "data": {"free": true} if free else {}, "optional": false, "refund": true})
 	_pump()
 	return true
 
@@ -646,7 +649,7 @@ func do_activate() -> bool:
 		return false
 	_use_action()
 	_log("P%d activates all Active effects." % (current + 1))
-	var fire_done := false
+	var once_done := []   # effects that fire once per activation, however many pieces have them
 	var cells := board.keys()
 	cells.sort_custom(func(a, b): return a.y * SIZE + a.x < b.y * SIZE + b.x)
 	for c in cells:
@@ -654,12 +657,15 @@ func do_activate() -> bool:
 		if p.owner != current:
 			continue
 		for e in CardDB.effects_of(p.card, "active"):
-			if e[1] == "fire":
-				if fire_done:
+			if e[1] in ["fire", "warrior_drill"]:
+				if once_done.has(e[1]):
 					continue
-				fire_done = true
-			pending.append({"kind": e[1], "player": current, "src": c, "card": p.card, "pid": p.id,
-				"picks": [], "data": {}, "optional": e[1] == "dark_altar"})   # only "may" effects can be skipped
+				once_done.append(e[1])
+			var entry := {"kind": e[1], "player": current, "src": c, "card": p.card, "pid": p.id,
+				"picks": [], "data": {}, "optional": e[1] in ["dark_altar", "warrior_drill", "stargaze"]}   # only "may" effects can be skipped
+			if e[1] == "warrior_drill":
+				entry.erase("pid")   # it picks any warrior, so it does not depend on this one surviving
+			pending.append(entry)
 	_pump()
 	return true
 
@@ -868,6 +874,23 @@ func _request(e: Dictionary) -> Dictionary:
 		"anomaly_shift":
 			if picks.size() >= 1: return {}
 			return _cell_req("Anomaly: pick a unit to swap places with.", board.keys().filter(func(c): return c != src and _is_unit(board[c])))
+		"warrior_drill":
+			if picks.size() == 0:
+				return _cell_req("Warrior: pick a warrior to move or attack.", board.keys().filter(func(c):
+					return board[c].owner == me and board[c].card == "warrior" and not (legal_moves(c) + legal_attacks(c)).is_empty()))
+			if picks.size() >= 2: return {}
+			return _cell_req("Pick where it moves or attacks.", legal_moves(picks[0]) + legal_attacks(picks[0]))
+		"curse_kill":
+			if picks.size() >= 1: return {}
+			return _cell_req("Cursed: you discarded a card. Pick an adjacent unit to kill.", _neighbors(src).filter(func(c): return _is_unit(piece_at(c))))
+		"exhume":
+			if picks.size() >= 2: return {}
+			if archives[me].size() < 2: return _opt_req("", [])
+			return _opt_req("Graveyard: discard 2 archive cards to draw 1 (%d of 2)." % (picks.size() + 1),
+				_unpicked(archives[me].size(), picks).map(func(i): return CardDB.get_card(archives[me][i]).name))
+		"stargaze":
+			if picks.size() >= 1: return {}
+			return _opt_req("Observatory: play an action card from your archive?", _playable_action_ids(me, true).map(func(id): return CardDB.get_card(id).name))
 		"library", "camp_heal", "mine", "explosion":
 			return {}
 		"fire":
@@ -929,6 +952,11 @@ func _request(e: Dictionary) -> Dictionary:
 				opts.append("Play " + CardDB.get_card(id).name)
 			return _opt_req("Guild Hall: draw a card, or play an action card for free.", opts)
 	return {}
+
+
+## Indexes 0..n-1 without the first picked one (for picking two cards from one list).
+func _unpicked(n: int, picks: Array) -> Array:
+	return range(n).filter(func(i): return picks.is_empty() or i != picks[0])
 
 
 func _building_hand_indexes(me: int) -> Array:
@@ -1063,6 +1091,33 @@ func _resolve_effect(e: Dictionary) -> void:
 			board[picks[0]] = board[src]
 			board[src] = other
 			_log("Anomaly swaps places with the piece on %s." % cell_name(picks[0]))
+		"warrior_drill":
+			if legal_attacks(picks[0]).has(picks[1]):
+				_log("Warrior on %s attacks %s." % [cell_name(picks[0]), cell_name(picks[1])])
+				_perform_attack(picks[0], picks[1])
+			elif legal_moves(picks[0]).has(picks[1]):
+				_log("Warrior moves %s -> %s." % [cell_name(picks[0]), cell_name(picks[1])])
+				_move_piece(picks[0], picks[1], true)
+		"curse_kill":
+			_log("Cursed kills %s on %s." % [card_of(board[picks[0]]).name, cell_name(picks[0])])
+			_kill(picks[0], who)
+		"exhume":
+			var idx := [picks[0], _unpicked(archives[me].size(), picks)[picks[1]]]
+			idx.sort()
+			var gone := [archives[me][idx[0]], archives[me][idx[1]]]
+			archives[me].remove_at(idx[1])
+			archives[me].remove_at(idx[0])
+			_log("Graveyard: P%d discards %s and %s from the archive to draw a card." % [me + 1, CardDB.get_card(gone[0]).name, CardDB.get_card(gone[1]).name])
+			for id in gone:
+				_discard(me, id)
+			_draw(me)
+		"stargaze":
+			var id: String = _playable_action_ids(me, true)[picks[0]]
+			archives[me].erase(id)
+			_fx({"k": "play_action", "p": me, "card": id})
+			_log("Observatory: P%d plays %s from the archive." % [me + 1, CardDB.get_card(id).name])
+			pending.push_front({"kind": "act_" + id, "player": me, "src": Vector2i(-1, -1), "card": id,
+				"picks": [], "data": {"card_id": id, "from_archive": true, "free": true}, "optional": false, "refund": true})
 		"library":
 			_archive_add(me, 1)
 		"camp_heal":
@@ -1208,9 +1263,9 @@ func _pump() -> void:
 
 # ================================================================ action cards
 
-func _playable_action_ids(me: int) -> Array:
+func _playable_action_ids(me: int, from_archive := false) -> Array:
 	var out := []
-	for id in hands[me]:
+	for id in (archives[me] if from_archive else hands[me]):
 		if CardDB.get_card(id).type == "action" and not out.has(id) and action_playable(id, me):
 			out.append(id)
 	return out
@@ -1218,6 +1273,8 @@ func _playable_action_ids(me: int) -> Array:
 
 ## Whether an action card has anything to do right now.
 func action_playable(id: String, me: int) -> bool:
+	if id == "blast" and hands[me].size() - (1 if hands[me].has("blast") else 0) < 1:
+		return false   # needs another card to discard
 	var probe := {"kind": "act_" + id, "player": me, "src": Vector2i(-1, -1), "card": id, "picks": [], "data": {"card_id": id}}
 	var req := _action_request(probe)
 	if req.is_empty():
@@ -1242,6 +1299,11 @@ func _action_request(e: Dictionary) -> Dictionary:
 		"act_smite":
 			if picks.size() >= 1: return {}
 			return _cell_req("Smite: pick a unit (attack at 1).", _units())
+		"act_blast":
+			if picks.size() == 0:
+				return _opt_req("Blast: pick a card to discard.", hands[me].map(func(id): return CardDB.get_card(id).name))
+			if picks.size() >= 2: return {}
+			return _cell_req("Blast: pick a square. It and the squares beside it are attacked at 1.", _all_cells())
 		"act_quake":
 			if finished or picks.size() >= 2: return {}
 			return _cell_req("Quake: pick up to 2 buildings to destroy, then Done.",
@@ -1313,8 +1375,8 @@ func _action_request(e: Dictionary) -> Dictionary:
 				return false)
 			return _cell_req("Banish: pick up to 2 pieces next to your units, then Done.", opts, not picks.is_empty())
 		"act_shield":
-			if finished or picks.size() >= 2: return {}
-			return _cell_req("Shield: pick up to 2 units, then Done.", _units().filter(func(c): return not picks.has(c) and board[c].get("shield_by", -1) < 0), not picks.is_empty())
+			if finished or picks.size() >= 3: return {}
+			return _cell_req("Shield: pick up to 3 units or buildings, then Done.", board.keys().filter(func(c): return not picks.has(c) and board[c].get("shield_by", -1) < 0), not picks.is_empty())
 	return {}
 
 
@@ -1333,6 +1395,14 @@ func _resolve_action(e: Dictionary) -> void:
 	match e.kind:
 		"act_smite":
 			_attack(1, picks[0], "Smite", who)
+		"act_blast":
+			var id: String = hands[me][picks[0]]
+			hands[me].remove_at(picks[0])
+			_log("Blast on %s, discarding %s." % [cell_name(picks[1]), CardDB.get_card(id).name])
+			for c in [picks[1]] + _neighbors(picks[1], ORTHO_DIRS):
+				if board.has(c):
+					_attack(1, c, "Blast", who)
+			_discard(me, id)
 		"act_quake":
 			for c in picks:
 				if board.has(c):
@@ -1404,7 +1474,7 @@ func _resolve_action(e: Dictionary) -> void:
 			for c in picks:
 				if board.has(c):
 					board[c].shield_by = me
-			_log("Shield: %d unit(s) ignore attacks until P%d's next turn." % [picks.size(), me + 1])
+			_log("Shield: %d piece(s) ignore attacks until P%d's next turn." % [picks.size(), me + 1])
 
 
 func _finish_action_card(e: Dictionary) -> void:
@@ -1638,12 +1708,19 @@ func _on_played(cell: Vector2i) -> void:
 		pending.append({"kind": "save_the_day", "player": p.owner, "src": cell, "card": "hero", "picks": [], "data": {}, "optional": false})
 	if p.card == "warrior" and not p.get("token", false):
 		pending.append({"kind": "warband", "player": p.owner, "src": cell, "card": "warrior", "picks": [], "data": {}, "optional": true})
-	if _is_unit(p) and phase == Phase.PLAY:
-		for n in _neighbors(cell):
-			var q := piece_at(n)
-			if not q.is_empty() and q.card == "farm" and q.owner == p.owner:
-				_log("Farm: P%d draws a card." % (p.owner + 1))
-				_draw(p.owner)
+	_farm_check(cell)
+
+
+## Farm: draw when a unit is played or created next to it (not during setup).
+func _farm_check(cell: Vector2i) -> void:
+	var p: Dictionary = board[cell]
+	if not _is_unit(p) or phase != Phase.PLAY:
+		return
+	for n in _neighbors(cell):
+		var q := piece_at(n)
+		if not q.is_empty() and q.card == "farm" and q.owner == p.owner:
+			_log("Farm: P%d draws a card." % (p.owner + 1))
+			_draw(p.owner)
 
 
 func _discard(player: int, id: String) -> void:
@@ -1652,6 +1729,9 @@ func _discard(player: int, id: String) -> void:
 	for c in board:
 		if board[c].owner == player and board[c].card == "temple":
 			pending.append({"kind": "temple", "player": player, "src": c, "card": "temple", "picks": [], "data": {}, "optional": false})
+		if board[c].owner == player and board[c].card == "cursed":
+			pending.append({"kind": "curse_kill", "player": player, "src": c, "card": "cursed", "pid": board[c].id,
+				"picks": [], "data": {}, "optional": false})
 
 
 func _archive_add(player: int, n: int) -> void:
@@ -1731,6 +1811,8 @@ func _place(id: String, owner: int, cell: Vector2i, token := false) -> void:
 	board[cell] = {"id": _next_piece_id, "card": id, "owner": owner, "wounded": false,
 		"token": token or CardDB.get_card(id).get("token", false)}
 	_next_piece_id += 1
+	if token:
+		_farm_check(cell)   # created units count for Farm
 
 
 ## Returns false if the player could not draw and lost.

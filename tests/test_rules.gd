@@ -18,6 +18,7 @@ func _init() -> void:
 	test_effects()
 	test_actions()
 	test_landing()
+	test_balance_pass()
 	print("Rules tests: %s" % ("all passed" if failures == 0 else "%d failed" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -326,7 +327,7 @@ func test_effects() -> void:
 	g._place("bombardier", 0, V(1, 1)); g._place("saint", 1, V(3, 4)); g._place("saint", 1, V(4, 3)); g._place("templar", 1, V(6, 6))
 	check(g.legal_attacks(V(1, 1), true).has(V(3, 3)), "bombardier can target empty squares")
 	g.do_attack(V(1, 1), V(3, 3))
-	check(not g.board.has(V(3, 4)) and not g.board.has(V(4, 3)) and g.piece_at(V(1, 1)).card == "bombardier", "bombardier splash")
+	check(g.piece_at(V(3, 4)).wounded and g.piece_at(V(4, 3)).wounded and g.piece_at(V(1, 1)).card == "bombardier", "bombardier splash wounds at 1")
 
 	# Cursed: adjacent units die instead of being wounded, and cannot heal.
 	g = board_game()
@@ -611,3 +612,78 @@ func test_landing() -> void:
 	g.answer_cell(req.options[0])
 	req = g.current_request()
 	check(req.get("prompt", "").begins_with("Bug on"), "second bug acts")
+
+
+## Balance pass of 2026-12-20.
+func test_balance_pass() -> void:
+	# Warrior: one warrior acts per activation, however many there are.
+	var g := board_game()
+	g._place("warrior", 0, V(1, 1)); g._place("warrior", 0, V(4, 1), true); g._place("templar", 1, V(6, 6))
+	g.actions_left = 2
+	g.do_activate()
+	check(g.pending.size() == 1 and g.current_request().can_skip, "warrior active once, optional")
+	g.answer_cell(V(4, 1)); g.answer_cell(V(4, 2))
+	check(g.piece_at(V(4, 2)).get("card", "") == "warrior" and g.pending.is_empty(), "warrior active moves a created warrior")
+	g = board_game()
+	g._place("warrior", 0, V(1, 1)); g._place("saint", 1, V(2, 2)); g._place("templar", 1, V(6, 6))
+	g.board[V(2, 2)].wounded = true
+	g.actions_left = 2
+	g.do_activate(); g.answer_cell(V(1, 1)); g.answer_cell(V(2, 2))
+	check(g.piece_at(V(2, 2)).card == "warrior", "warrior active attacks")
+	# Cursed: discarding kills one adjacent unit.
+	g = board_game()
+	g._place("cursed", 0, V(3, 3)); g._place("bulwark", 1, V(3, 4)); g._place("templar", 1, V(6, 6))
+	g.do_discard_for_action(0)
+	check(g.current_request().get("options", []) == [V(3, 4)], "cursed asks for an adjacent unit")
+	g.answer_cell(V(3, 4))
+	check(not g.board.has(V(3, 4)), "cursed kills on discard")
+	g = board_game()
+	g._place("cursed", 0, V(3, 3)); g._place("templar", 1, V(6, 6))
+	g.do_discard_for_action(0)
+	check(g.pending.is_empty(), "cursed with nobody adjacent does nothing")
+	# Nest spawns with Activate; Farm draws for created units.
+	g = board_game()
+	g._place("nest", 0, V(3, 3)); g._place("farm", 0, V(3, 5)); g._place("templar", 0, V(0, 0)); g._place("templar", 1, V(6, 6))
+	g.actions_left = 2
+	var hand: int = g.hands[0].size()
+	check(g.abilities_at(V(3, 3)).is_empty(), "nest has no ability")
+	g.do_activate(); g.answer_cell(V(3, 4)); g.answer_cell(V(3, 2))
+	check(g.piece_at(V(3, 4)).get("card", "") == "bug" and g.piece_at(V(3, 2)).get("card", "") == "bug", "nest active spawns 2 bugs")
+	check(g.hands[0].size() == hand + 1, "farm draws for the created unit next to it only")
+	# Graveyard: two archive cards for one draw, free, no library needed.
+	g = board_game()
+	g._place("graveyard", 0, V(0, 0)); g._place("templar", 0, V(1, 0)); g._place("templar", 1, V(6, 6))
+	g.archives[0] = ["smite"]
+	check(g.abilities_at(V(0, 0)).is_empty(), "exhume needs two archive cards")
+	g.archives[0] = ["smite", "heal", "quake"]
+	hand = g.hands[0].size()
+	g.do_ability(V(0, 0), "exhume")
+	g.cancel()
+	check(g.actions_left == 1 and g.archives[0].size() == 3, "cancelling exhume gives no extra action")
+	g.do_ability(V(0, 0), "exhume"); g.answer_option(0); g.answer_option(1)
+	check(g.archives[0] == ["heal"] and g.discards[0] == ["smite", "quake"], "exhume discards the two picked")
+	check(g.hands[0].size() == hand + 1 and g.actions_left == 1 and g.current == 0, "exhume draws and is free")
+	# Observatory: plays an action card from the archive.
+	g = board_game()
+	g._place("observatory", 0, V(0, 0)); g._place("templar", 0, V(1, 0)); g._place("templar", 1, V(6, 6))
+	g.actions_left = 2
+	g.archives[0] = ["farm", "smite"]
+	g.do_activate()
+	check(g.current_request().options == ["Smite"] and g.current_request().can_skip, "observatory offers archive actions")
+	g.answer_option(0); g.answer_cell(V(6, 6))
+	check(g.piece_at(V(6, 6)).wounded and not g.archives[0].has("smite") and g.actions_left == 1, "observatory plays it")
+	# Shield covers buildings, up to 3 pieces.
+	g = board_game()
+	g._place("templar", 0, V(0, 0)); g._place("farm", 0, V(1, 0)); g._place("saint", 0, V(2, 0)); g._place("templar", 1, V(6, 6))
+	g.hands[0] = ["shield"]
+	g.do_play(0); g.answer_cell(V(0, 0)); g.answer_cell(V(1, 0)); g.answer_cell(V(2, 0))
+	check(g._attack(3, V(1, 0), "Test", {"cell": V(6, 6), "owner": 1, "card": "templar", "id": -1}) == "ignored", "shield protects a building")
+	# Blast: discards, then hits a plus-shaped area at 1.
+	g = board_game()
+	g._place("templar", 0, V(0, 0)); g._place("saint", 1, V(3, 3)); g._place("farm", 1, V(3, 4)); g._place("saint", 1, V(4, 4)); g._place("templar", 1, V(6, 6))
+	g.hands[0] = ["blast"]
+	check(not g.action_playable("blast", 0), "blast needs a card to discard")
+	g.hands[0] = ["blast", "heal"]
+	g.do_play(0); g.answer_option(0); g.answer_cell(V(3, 3))
+	check(g.piece_at(V(3, 3)).wounded and not g.board.has(V(3, 4)) and not g.piece_at(V(4, 4)).wounded, "blast area")
+	check(g.hands[0].is_empty() and g.discards[0].has("heal") and g.discards[0].has("blast"), "blast discards")

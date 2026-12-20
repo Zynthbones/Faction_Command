@@ -12,8 +12,8 @@ Cards go by their title only (no personal names). Flygal is renamed Aviator.
 ## Cards
 - Three types: **unit** (moves and attacks; offense and defense), **building** (cannot move or attack; passive and/or active abilities), **action** (one-off effect, then discarded).
 - Deck: 30 cards, up to 3 copies of any card, at least one unit.
-- Card wording: "Ability" costs one action to use, one card at a time. Buildings that say "Action -" (Canon, Ballista, Nest) are abilities too. "Active" fires for every friendly card together when you spend an action to activate. "Passive" is always on or triggers by itself.
-- Only effects that say "may" can be skipped (Shadow Rebirth, Warband, Bricks and Roads, Dark Altar, Swap). "Up to" effects can stop early with Done.
+- Card wording: "Ability" costs one action to use, one card at a time. Buildings that say "Action -" (Canon, Ballista) are abilities too. Graveyard's Exhume is the one ability that costs no action. "Active" fires for every friendly card together when you spend an action to activate. "Passive" is always on or triggers by itself.
+- Only effects that say "may" can be skipped (Shadow Rebirth, Warband, Bricks and Roads, Dark Altar, Swap, the Warrior's Active, Observatory's Active). "Up to" effects can stop early with Done.
 
 ## Movement patterns
 Each unit has a 5x5 pattern centred on itself. "Forward" is toward the opponent, so Player 2's patterns are flipped.
@@ -86,11 +86,11 @@ Units
 - Aviator Bombing Run: lands on the last empty square before the board edge in the chosen direction.
 - Hornet Feed the Swarm: the bug takes the killed target's square, so the Hornet stays where it was.
 - Hermit Arcane Interest: triggers only on your own action cards.
-- Cursed: protects nothing from itself; units next to it that would be wounded die instead, and they cannot be healed. Cursed Step lists the 9 named squares that are empty.
+- Cursed: protects nothing from itself; units next to it that would be wounded die instead, and they cannot be healed. Whenever you discard a card (including for an action, for playing a unit, or a wrong Gambler guess), you must kill one unit next to your Cursed, friend or foe, if there is one. Cursed Step lists the 9 named squares that are empty.
 - Anomaly: Shift swaps with any unit on the board, friend or foe.
-- Bombardier: a "Shell an empty square" button switches its attacks to empty squares on its diagonals. Every unit next to the target square (straight, not diagonal) is hit at 3, friends included.
+- Bombardier: a "Shell an empty square" button switches its attacks to empty squares on its diagonals. Every unit next to the target square (straight, not diagonal) is hit at 1, friends included.
 - Broodlord: if no adjacent square is free, the ability cannot be used. Each adjacent bug must move or attack, one at a time, in board order.
-- Warrior: Warband triggers when played from hand, including at setup. Warriors never count as being on a resource space (also when next to a Camp).
+- Warrior: Warband triggers when played from hand, including at setup. Warriors never count as being on a resource space (also when next to a Camp). Active: pick any warrior you control, created ones included; it moves or attacks. Once per activation, however many warriors you have.
 
 Buildings
 - Bricks and Roads: the step after moving next to it is optional and does not chain.
@@ -99,7 +99,10 @@ Buildings
 - Guild Hall: when it triggers, choose to draw a card or play an action card free.
 - Dark Altar: its sacrifice is an Active, and can be skipped ("may").
 - Temple: asks for one wounded friendly unit each time you discard.
-- Graveyard, Farm, Observatory: as written.
+- Nest: Spawning is an Active.
+- Graveyard: discarding two archive cards to draw one is free, can be done any number of times on your turn while you have an action left, and does not need a library. Those count as discards (Temple, Cursed).
+- Farm: created units count too (bugs, extra warriors), but not during setup.
+- Observatory: its Active plays one action card from your archive free, and can be skipped ("may").
 - Fire: only one Fire effect per Activate, however many fires you have.
 - Stronghold: +1 defense to adjacent friendly units; ignores attacks of offense 1 or 2.
 - Ammo Stockpile: +1 offense to friendly attacks made from within 1 square; its explosion is an attack at 3 on every adjacent piece.
@@ -108,7 +111,8 @@ Action cards
 - Playing an action card costs the action up front; cancelling before the last pick returns the card and the action.
 - Swap rotates the picked units' positions. Transform replaces a unit with a same-type card from your hand.
 - Arson places fire on the square nearest a destroyed building. Banish returns non-created units to their owner's hand.
-- Shield lasts until the caster's next turn.
+- Blast: the discard is part of the effect, so it needs another card in hand. Friendly pieces and buildings in the area are hit too.
+- Shield covers up to 3 units or buildings, and lasts until the caster's next turn.
 
 ## Players, decks and menu
 - Main menu: Play, Play online, How to play, Rulebook and Deck builder.

@@ -26,13 +26,12 @@ Rules live in `design.md`, looks in `visual-design.md`, commands in `../CLAUDE.m
 - Reference pictures: `screens/`.
 
 ## Balance (as of 2026-12-20)
-From 7,368 AI games with random decks. Tools: `tests/balance_run.gd`, `tests/balance_report.py`.
-- Strongest: Bombardier, Demon, Ballista, Machine, Archivist, Mariner.
-- Weakest: Ammo Stockpile, Observatory, Shield, Graveyard, Nest, Warrior.
-- Ranged fixes tested: reload helped most, range 3 did little. Bombardier's edge comes from offense 3 and not being exposed to a counterattack.
-- Proposed, **not decided**: reload, softer splash, and a Bombardier change (offense 2, or skip its next attack).
-- The test-only switches for these (range3, blocked, reload, soft) are on the unmerged branch `ranged-options`.
-- Jackson is partway through a unit balance pass.
+Tools: `tests/balance_run.gd`, `tests/balance_report.py`. Jackson edits balance in his "Faction Command" Google Doc, then Claude brings the changes into `design.md`, `card_db.gd` and the tests.
+- **Pass 1 (in the game)**: Bombardier offense 3 to 1. Warrior gets an Active. Cursed kills a neighbour when its owner discards. Nest is an Active. Farm counts created units. Graveyard can trade 2 archive cards for a draw. Observatory gets an Active. Shield covers 3 units or buildings. New card: Blast.
+- Jackson is not finished with unit balance.
+- Before pass 1 (7,368 AI games, random decks): strongest were Bombardier, Demon, Ballista, Machine, Archivist, Mariner; weakest were Ammo Stockpile, Observatory, Shield, Graveyard, Nest, Warrior.
+- After pass 1 (900 AI games, so rough, about 2 to 3.5 points either way): strongest Demon (+9 win-rate points per copy), Machine (+7), Siege Engineer (+7), Bombardier (+5). Weakest Ammo Stockpile, Bricks and Roads, Dark Altar, Camp, Temple. Observatory is now average. Nest, Graveyard and Warrior are still a little below average. The AI only looks one action ahead, so it undervalues setup cards.
+- Other ranged fixes tested before pass 1, not used: reload helped most, range 3 did little. Their test-only switches are on the unmerged branch `ranged-options`.
 
 ## Online multiplayer plan
 - Player-hosted, peer to peer: ENet plus netfox.noray, with join codes.

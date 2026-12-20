@@ -160,21 +160,21 @@ static func _build() -> void:
 		_pat([_p("m","j",KNIGHT), _p("a","j",[[0,1],[0,2],[0,-1],[0,-2]]), _p("b","j",DIAG)]),
 		[["ability", "bug_bomb", "Bug Bomb"], ["passive", "feed_the_swarm", "Feed the Swarm"]])
 	_unit("cursed", "Cursed", 1, 0,
-		"Passive: adjacent units cannot heal, and die whenever they would be wounded.\nActive: move to the center, a corner, or the middle of an edge.",
+		"Passive: adjacent units cannot heal, and die whenever they would be wounded. When you discard a card, kill one adjacent unit.\nActive: move to the center, a corner, or the middle of an edge.",
 		_pat([_p("m","j",KING)]),
 		[["passive", "curse", "Curse"], ["active", "cursed_step", "Cursed Step"]])
 	_unit("anomaly", "Anomaly", 2, 2,
 		"Passive: when this unit attacks and wounds a unit, swap places with it.\nActive: swap places with any unit.",
 		_pat([_p("b","j",KNIGHT)]),
 		[["passive", "anomaly_swap", "Displace"], ["active", "anomaly_shift", "Shift"]])
-	_unit("bombardier", "Bombardier", 1, 3,
+	_unit("bombardier", "Bombardier", 1, 1,
 		"Passive: this unit doesn't move when attacking, can attack empty spaces, and hits all units orthogonally adjacent to the targeted space.",
 		_pat([_p("b","s",DIAG)]),
 		[["passive", "bombard", "Bombard"]])
 	_unit("warrior", "Warrior", 2, 2,
-		"Passive: when this unit is played from your hand, you may create up to two additional warriors in your first two rows. This unit never counts as being on a resource space.",
+		"Passive: when this unit is played from your hand, you may create up to two additional warriors in your first two rows. This unit never counts as being on a resource space.\nActive: pick a warrior you control. It may move or attack. Only once per activation, however many warriors you control.",
 		_pat([_p("m","j",[[0,1]]), _p("a","j",[[1,1],[-1,1]])]),
-		[["passive", "warband", "Warband"]])
+		[["passive", "warband", "Warband"], ["active", "warrior_drill", "Drill"]])
 	_unit("bug", "Bug", 1, 1,
 		"Token. Moves orthogonally one space and attacks diagonally one space.",
 		_pat([_p("m","j",ORTHO), _p("a","j",DIAG)]), [], "", true)
@@ -186,19 +186,20 @@ static func _build() -> void:
 	_building("ballista", "Ballista", "Ability - Loose!: pick a direction, including diagonals. The first enemy unit or building along that direction takes an attack at 3 offense.", [["ability", "loose", "Loose!"]])
 	_building("camp", "Camp", "Active: any wounded friendly unit adjacent to this building Heals. Spaces adjacent to this building are resource spaces for friendly units.", [["active", "camp_heal", "Camp"], ["passive", "camp_resource", "Supply"]])
 	_building("mine", "Mine", "Active: place the bottom 3 cards of your discard pile on the bottom of your deck.", [["active", "mine", "Mine"]])
-	_building("nest", "Nest", "Ability - Spawning: create 2 bugs in spaces adjacent to this building.", [["ability", "spawning", "Spawning"]])
+	_building("nest", "Nest", "Active - Spawning: create 2 bugs in spaces adjacent to this building.", [["active", "spawning", "Spawning"]])
 	_building("guild_hall", "Guild Hall", "When a friendly unit kills an enemy, draw a card or play an action card.", [["passive", "guild_hall", "Guild Hall"]])
-	_building("graveyard", "Graveyard", "When a friendly unit dies, put a card in your archive from your deck.", [["passive", "graveyard", "Graveyard"]])
-	_building("farm", "Farm", "When you play a unit in a space adjacent to this card, draw a card.", [["passive", "farm", "Farm"]])
+	_building("graveyard", "Graveyard", "When a friendly unit dies, put a card in your archive from your deck.\nAbility - Exhume: discard two cards from your archive to draw a card. This costs no action.", [["passive", "graveyard", "Graveyard"], ["ability", "exhume", "Exhume"]])
+	_building("farm", "Farm", "When you play or create a unit in a space adjacent to this card, draw a card.", [["passive", "farm", "Farm"]])
 	_building("temple", "Temple", "When you discard a card, heal 1 target friendly unit.", [["passive", "temple", "Temple"]])
 	_building("fire", "Fire", "Active: choose one: create one fire in a space adjacent to this building, or 1 target unit adjacent to this building is attacked at 1 offense. Only once per activation, however many fires you control.", [["active", "fire", "Fire"]])
 	_building("stronghold", "Stronghold", "Ignores attacks of 1 or 2 offense. Adjacent friendly units have +1 defense.", [["passive", "stronghold", "Stronghold"]])
 	_building("ammo", "Ammo Stockpile", "Attacks made by a friendly unit or building within one space of this building have +1 offense. When destroyed, every adjacent unit or building takes an attack at 3 offense.", [["passive", "ammo", "Ammo Stockpile"]])
 	_building("dark_altar", "Dark Altar", "Active: you may kill a friendly unit adjacent to this building. When a unit adjacent to this building dies, draw a card.", [["active", "dark_altar", "Sacrifice"], ["passive", "dark_altar_draw", "Dark Altar"]])
-	_building("observatory", "Observatory", "Counts as a library for playing cards from the archive. Whenever an action card is played, put a card in your archive from your deck.", [["passive", "observatory", "Observatory"]])
+	_building("observatory", "Observatory", "Counts as a library for playing cards from the archive. Whenever an action card is played, put a card in your archive from your deck.\nActive: you may play an action card from your archive.", [["passive", "observatory", "Observatory"], ["active", "stargaze", "Stargaze"]])
 
 	# ---------------- Actions ----------------
 	_action("smite", "Smite", "Target unit takes an attack at 1 offense.")
+	_action("blast", "Blast", "Discard a card. Select a space. It and all orthogonally adjacent spaces take an attack at 1 offense.")
 	_action("quake", "Quake", "Target up to two buildings. They are destroyed.")
 	_action("heal", "Heal", "Up to 3 target wounded units are Healed.")
 	_action("swap", "Swap", "Target up to three units. You may swap their positions as you choose.")
@@ -208,4 +209,4 @@ static func _build() -> void:
 	_action("explode", "Explode", "Target friendly unit dies. Choose 1: every diagonally adjacent, or every orthogonally adjacent, unit or building takes an attack at 3 offense.")
 	_action("arson", "Arson", "Play only in a turn in which a building has been destroyed. Draw a card and create a fire in the destroyed building's space, or as close as possible.")
 	_action("banish", "Banish", "Up to 2 target units or buildings adjacent to any friendly units are returned to their controller's hand.")
-	_action("shield", "Shield", "Up to 2 target units ignore all attacks until the start of your next turn.")
+	_action("shield", "Shield", "Up to 3 target units or buildings ignore all attacks until the start of your next turn.")

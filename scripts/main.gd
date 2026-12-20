@@ -267,7 +267,7 @@ func _build_ui() -> void:
 		btn_speed: "How fast the computer players move.",
 		btn_done: "Stop placing starting cards. You need at least one unit on the board. The other player keeps placing until they are done.",
 		btn_mulligan: "Shuffle your hand into your deck and draw a new one. Only before you place your first card. The first mulligan is free; each later one draws 1 card fewer.",
-		btn_bombard: "Bombardier only: switch between normal attacks and shelling an empty square on its diagonals. Every unit next to that square (not diagonally) is hit at 3.",
+		btn_bombard: "Bombardier only: switch between normal attacks and shelling an empty square on its diagonals. Every unit next to that square (not diagonally) is hit at 1.",
 		btn_activate: HelpText.tip("active"),
 		btn_draw: "Draw a card, or 2 if one of your units stands on a resource space. Costs 1 action. Actions gained by discarding cannot draw.",
 		btn_recycle: "Only while you hold 2 or more resource spaces: put the bottom 2 cards of your discard pile into your deck and shuffle. Costs 1 action.",
@@ -595,7 +595,7 @@ func _refresh() -> void:
 	btn_bombard.visible = false
 	if playing and not choosing and GameState.in_bounds(selected_cell) and game.board.has(selected_cell):
 		for a in game.abilities_at(selected_cell):
-			var b := _button(ability_box, "Use %s (1 action)" % a[1], _on_ability.bind(selected_cell, a[0]))
+			var b := _button(ability_box, ("Use %s (free)" if GameState.FREE_ABILITIES.has(a[0]) else "Use %s (1 action)") % a[1], _on_ability.bind(selected_cell, a[0]))
 			b.disabled = not can_act
 			Tips.attach(b, HelpText.tip("ability") + "\n\n" + game.card_of(game.piece_at(selected_cell)).text)
 		if game.piece_at(selected_cell).card == "bombardier":
