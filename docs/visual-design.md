@@ -91,6 +91,7 @@ Buildings (lower and squarer): Bricks and Roads (stacked bricks), Library (stand
 - **Chained steps:** when one action causes several things in a row, each step plays a soft note a step higher than the last (a rising pentatonic run). One step plays the base note.
 - **Kills:** a soft, short thump under the note.
 - **Winning kill:** its own rising chord with a bright shimmer.
+- **Buttons:** a very short, quiet tick when pressed (pitch varies slightly so repeats don't grate). Nothing on hover.
 - Settings: Sound volume (slider, 0 to 100) and Screen shake (slider, 0 to 100; scales kill jolts, the wounded shake and the threat quiver). Both sit under Animation speed.
 
 ## Type

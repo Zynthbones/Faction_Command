@@ -6,6 +6,7 @@ extends RefCounted
 ## play_note(step): a soft pluck, one pentatonic step higher per step of a chain.
 ## play_thump(): a short, soft thump for kills.
 ## play_win(): the winning kill's own rising chord with a bright shimmer.
+## play_tick(): buttons, a very short quiet tick.
 
 const RATE := 22050
 const BASE_HZ := 392.0                                   # G4: the first note of a chain
@@ -17,6 +18,7 @@ static var _next := 0
 static var _notes := {}            # step -> AudioStreamWAV
 static var _thump: AudioStreamWAV
 static var _win: AudioStreamWAV
+static var _tick: AudioStreamWAV
 
 
 static func play_note(step: int, delay := 0.0) -> void:
@@ -38,12 +40,19 @@ static func play_win(delay := 0.0) -> void:
 	_play(_win, delay, -3.0)
 
 
-static func _play(stream: AudioStream, delay: float, db: float) -> void:
+## Button press: a very short, quiet tick, its pitch nudged a little each time.
+static func play_tick() -> void:
+	if _tick == null:
+		_tick = _make_tick()
+	_play(_tick, 0.0, -14.0, randf_range(0.94, 1.06))
+
+
+static func _play(stream: AudioStream, delay: float, db: float, pitch := 1.0) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null or DisplayServer.get_name() == "headless":
 		return
 	if delay > 0.0:
-		tree.create_timer(delay).timeout.connect(_play.bind(stream, 0.0, db))
+		tree.create_timer(delay).timeout.connect(_play.bind(stream, 0.0, db, pitch))
 		return
 	if _players.is_empty() or not is_instance_valid(_players[0]):
 		_players.clear()
@@ -55,6 +64,7 @@ static func _play(stream: AudioStream, delay: float, db: float) -> void:
 	_next = (_next + 1) % VOICES
 	p.stream = stream
 	p.volume_db = db
+	p.pitch_scale = pitch
 	if p.is_inside_tree():
 		p.play()
 	else:
@@ -86,6 +96,18 @@ static func _make_note(hz: float) -> AudioStreamWAV:
 		var env := minf(t / 0.004, 1.0) * exp(-t / 0.09)
 		var x := sin(TAU * hz * t) + 0.25 * sin(TAU * hz * 2.0 * t) + 0.08 * sin(TAU * hz * 3.0 * t)
 		s[i] = x * env * 0.45
+	return _wav(s)
+
+
+## A tick: a high sine blip with a hint of its octave, gone in about 30 ms.
+static func _make_tick() -> AudioStreamWAV:
+	var n := int(RATE * 0.04)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var env := minf(t / 0.001, 1.0) * exp(-t / 0.008)
+		s[i] = (sin(TAU * 1400.0 * t) + 0.3 * sin(TAU * 2800.0 * t)) * env * 0.5
 	return _wav(s)
 
 

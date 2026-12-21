@@ -53,6 +53,7 @@ static func _on_node_added(n: Node) -> void:
 		var b: Button = n
 		b.set_meta("press_fx", true)
 		b.button_down.connect(_squash.bind(b, 0.93))
+		b.button_down.connect(Sfx.play_tick)
 		b.button_up.connect(_squash.bind(b, 1.0))
 
 
