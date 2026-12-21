@@ -19,6 +19,7 @@ func _init() -> void:
 		func(): t._on_next(),
 		func(): _tap(Vector2i(3, 1)),
 		func(): t._on_next(),
+		func(): t._on_next(),
 		func(): _tap(Vector2i(3, 3)); _tap(Vector2i(3, 3)),
 		func(): t._on_next(),
 		func(): _tap(Vector2i(3, 3)); _tap(Vector2i(4, 4)); _tap(Vector2i(4, 4)),

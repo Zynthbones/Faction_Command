@@ -137,7 +137,7 @@ Action cards
 - Card balance: `tests/balance_run.gd -- <games> <seed> <out.jsonl>` plays random legal decks against each other; `python3 tests/balance_report.py <files>` ranks cards by win-rate impact per copy and shows how the AI used each one.
 
 ## Help for new players
-- Tutorial ("How to play" on the main menu): a scripted 14-step first game on a fixed board. Black passes while you learn; only the highlighted spot can be tapped. It covers reading pieces, moving, wounding then killing, discarding for an action, drawing 2 from a resource space, and playing a unit. Back shows earlier steps' text again (it does not undo moves, and nothing can be tapped while looking back); Next walks forward to the current step. After the last step the normal AI plays black.
+- Tutorial ("How to play" on the main menu): a scripted 15-step first game on a fixed board. Black passes while you learn; only the highlighted spot can be tapped. It covers reading pieces, the pattern diagram (hexagon move, triangle attack, star both, lines for slides), moving, wounding then killing, discarding for an action, drawing 2 from a resource space, and playing a unit. Back shows earlier steps' text again (it does not undo moves, and nothing can be tapped while looking back); Next walks forward to the current step. After the last step the normal AI plays black.
 - Tooltips: rest the pointer on (or touch and hold) any button, hand card, piece, highlighted square or resource space. Board tips explain offense and defense and say whether an attack would wound or kill. Underlined words in card text show their meaning when tapped.
 - Rulebook: from the main menu and the Rules button in a game. Text lives in `scripts/ui/help_text.gd`; keep it in step with this doc.
 

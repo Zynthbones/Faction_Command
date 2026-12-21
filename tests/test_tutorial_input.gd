@@ -19,28 +19,31 @@ func _init() -> void:
 	t = main.tutorial
 	g = main.game
 
+	_check(t.coach._back.visible and t.coach._back.disabled, "Back shows greyed out on the first step")
 	await _expect_step(0, func(): await _click(_center(t.coach._next)))
 	await _expect_step(1, func(): await _click(t._cell_rect(Tutorial.UNIT_START).get_center()))
 	await _expect_step(2, func(): await _click(_center(t.coach._next)))
-	await _expect_step(3, func():
+	_check(t.coach.frames.size() == 1, "the pattern diagram is outlined")
+	await _expect_step(3, func(): await _click(_center(t.coach._next)))
+	await _expect_step(4, func():
 		await _click(t._cell_rect(Tutorial.UNIT_STEP).get_center())
 		await _click(t._cell_rect(Tutorial.UNIT_STEP).get_center()))
-	await _expect_step(4, func(): await _click(_center(t.coach._next)))
-	await _expect_step(5, func():
+	await _expect_step(5, func(): await _click(_center(t.coach._next)))
+	await _expect_step(6, func():
 		await _click(t._cell_rect(Tutorial.UNIT_STEP).get_center())
 		await _click(t._cell_rect(Tutorial.TARGET).get_center())
 		await _click(t._cell_rect(Tutorial.TARGET).get_center()))
-	await _expect_step(6, func(): await _click(_center(t.coach._next)))
-	await _expect_step(7, func():
+	await _expect_step(7, func(): await _click(_center(t.coach._next)))
+	await _expect_step(8, func():
 		await _click_card("smite")
 		_check(main.selected_hand == g.hands[0].find("smite"), "Smite selected after tapping it")
 		await _click(_center(main.btn_discard)))
 	# Back: return to the discard step and forward again without breaking anything.
 	_check(t.can_go_back(), "Back is offered after a done step")
 	await _click(_center(t.coach._back))
-	_check(t.view == 7 and t.reviewing(), "Back shows the discard step again (showing %d)" % (t.view + 1))
+	_check(t.view == 8 and t.reviewing(), "Back shows the discard step again (showing %d)" % (t.view + 1))
 	await _click(_center(t.coach._back))
-	_check(t.view == 6, "Back again shows the step before it")
+	_check(t.view == 7, "Back again shows the step before it")
 	var sel: Vector2i = main.selected_cell
 	await _click(t._cell_rect(Tutorial.UNIT_STEP).get_center())
 	_check(main.selected_cell == sel, "board taps are blocked while looking back")
@@ -48,13 +51,13 @@ func _init() -> void:
 		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[0])
 	await _click(_center(t.coach._next))
 	await _click(_center(t.coach._next))
-	_check(t.step == 8 and not t.reviewing(), "Next returns to the live step (step %d)" % t.step)
-	await _expect_step(8, func():
+	_check(t.step == 9 and not t.reviewing(), "Next returns to the live step (step %d)" % t.step)
+	await _expect_step(9, func():
 		await _click(t._cell_rect(Tutorial.UNIT_STEP).get_center())
 		await _click(t._cell_rect(Tutorial.TARGET).get_center())
 		await _click(t._cell_rect(Tutorial.TARGET).get_center()))
-	await _expect_step(9, func(): await _click(_center(main.btn_draw)))
-	await _expect_step(10, func():
+	await _expect_step(10, func(): await _click(_center(main.btn_draw)))
+	await _expect_step(11, func():
 		await _click_card("imperator")
 		# Move off the popped card so it drops back, then pick a square it does not cover.
 		await _move(_center(main.status_label))
@@ -65,13 +68,13 @@ func _init() -> void:
 		if not cells.is_empty():
 			await _click(t._cell_rect(cells[0]).get_center())
 			await _click(t._cell_rect(cells[0]).get_center()))
-	await _expect_step(11, func():
+	await _expect_step(12, func():
 		var opts: Array = main.prompt_options.get_children()
 		_check(not opts.is_empty(), "discard prompt has options")
 		if not opts.is_empty():
 			await _click(_center(opts[0])))
-	await _expect_step(12, func(): await _click(_center(t.coach._next)))
 	await _expect_step(13, func(): await _click(_center(t.coach._next)))
+	await _expect_step(14, func(): await _click(_center(t.coach._next)))
 	_check(not t.scripted, "tutorial hands over to the AI at the end")
 	print("all passed" if fails == 0 else "%d failed" % fails)
 	quit()

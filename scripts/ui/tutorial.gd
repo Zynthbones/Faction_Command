@@ -82,7 +82,9 @@ func _build_steps() -> Array:
 		{"text": "Welcome to Faction Command. You are white, at the bottom. You win when the other player has no units left on the board.\n\nWhile you learn, black will not fight back.", "next": true},
 		{"text": "Tap your [b]Templar[/b], the tall piece in the glowing square.",
 			"cells": [UNIT_START], "done": func(): return main.selected_cell == UNIT_START},
-		{"text": "Above it, the sword shows its offense (2) and the shield its defense (3). Hover over any unit to see these.\n\nThe card on the left shows its moves: the Templar steps 1 or 2 squares straight, and attacks the squares diagonally next to it.", "next": true},
+		{"text": "Above it, the sword shows its offense (2) and the shield its defense (3). Hover over any unit to see these.", "next": true},
+		{"text": "The diagram on the left is the Templar's pattern, with the Templar in the middle and forward at the top.\n\n[b]Hexagons[/b] are squares it can move to. [b]Triangles[/b] are squares it can attack. A [b]star[/b] means both. An icon on its own is a jump, straight there even over pieces. A line ending in an icon is a slide: any distance that way, stopped by the first piece.\n\nSo the Templar moves 1 or 2 squares in a straight line and attacks diagonally next to it.",
+			"next": true, "show": func(): return main.detail.pattern_view},
 		{"text": "Each turn you get [b]1 action[/b]. Hexagons are moves. Tap the glowing hexagon two squares ahead, then tap it again to confirm.",
 			"cells": [UNIT_STEP], "done": func(): return g.piece_at(UNIT_STEP).get("card", "") == "templar"},
 		{"text": "That used your action, so your turn ended. Black passed.\n\nTriangles are attacks. The black Imperator is now diagonally next to your Templar.", "next": true},
@@ -218,6 +220,10 @@ func _holes(outline := false) -> Array:
 	if s.get("places", false) and main.selected_hand >= 0:
 		for c in main.game.playable_cells(0):
 			out.append(_cell_rect(c))
+	if outline and s.has("show"):
+		var shown: Control = s.show.call()
+		if shown != null and shown.is_visible_in_tree():
+			out.append(shown.get_global_rect())
 	if s.has("hand"):
 		var b: CardFace = _hand_button(s.hand)
 		if b != null:

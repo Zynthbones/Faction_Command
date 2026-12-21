@@ -63,11 +63,12 @@ func _ready() -> void:
 	row.add_child(_next)
 
 
-## at: where to put the box (its top-left, in screen space). show_back: offer Back to earlier steps.
+## at: where to put the box (its top-left, in screen space). show_back: Back is usable (it is
+## always shown, greyed out on the first step).
 func say(step: String, text: String, show_next: bool, at := Vector2(-1, -1), next_text := "Next", show_back := false) -> void:
 	_step.text = step
 	_text.text = HelpText.linkify(text)
-	_back.visible = show_back
+	_back.disabled = not show_back    # always shown beside Next so it is easy to find
 	_next.visible = show_next
 	_next.text = next_text
 	_panel.reset_size()
