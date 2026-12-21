@@ -56,8 +56,12 @@ var _tilt_target := Vector2.ZERO
 var _jolt_off := Vector3.ZERO     # camera kick on kills (Settings: Screen shake)
 var _jolt_left := 0.0             # seconds of the kick still to play
 var _jolt_amp := 0.0
-var _quiver: Array = []           # piece nodes quivering: threatened by the hovered piece
+var _quiver: Array = []           # piece nodes quivering: threatened by the hovered or selected piece
 var _quiver_t := 0.0
+var _quiver_src := Vector2i(-1, -1)
+var _last_selected := Vector2i(-1, -1)
+const QUIVER_TIME := 0.45         # seconds the threat quiver takes to fade out
+const QUIVER_AMP := 0.014
 
 # Animations (see _plan_fx). Times are seconds before Settings' speed is applied.
 const T_FLY := 0.26       # card from hand to board
@@ -165,13 +169,17 @@ func _jolt(delay: float, amp: float) -> void:
 		_jolt_left = 0.3)
 
 
-## Threat quiver: small, quick side-to-side jitter on every piece the hovered one could hurt.
-## Uses the same additive offset as _set_shake so slides and shakes still land where they should.
+## Threat quiver: a short tremble on every piece the hovered or newly selected one could hurt,
+## fading out over QUIVER_TIME. Moves the model's parts (see _set_quiver), so slides stay exact.
 func _run_quiver(delta: float) -> void:
 	if _quiver.is_empty():
 		return
 	_quiver_t += delta
-	var amp := 0.022 * Settings.shake
+	var fade := 1.0 - _quiver_t / QUIVER_TIME
+	if fade <= 0.0:
+		_stop_quiver()
+		return
+	var amp := QUIVER_AMP * Settings.shake * fade
 	var right := _cam.global_transform.basis.x
 	# Snap between a few offsets (no smooth curve) so it reads as a nervous tremble.
 	var phase := int(_quiver_t * 28.0)
@@ -191,15 +199,27 @@ func _set_quiver(v: Vector3, node: Node3D) -> void:
 	node.set_meta("quiver", local)
 
 
-func _set_quivering(cells: Array) -> void:
+## Starts the quiver for the pieces src threatens. Hovering or selecting the same piece again
+## does not restart it; a different piece (or none) does.
+func _quiver_from(src: Vector2i) -> void:
+	if src == _quiver_src:
+		return
+	_quiver_src = src
+	_stop_quiver()
+	if game == null or not GameState.in_bounds(src) or not game.board.has(src) or game.phase == GameState.Phase.OVER:
+		return
+	_quiver_t = 0.0
+	for c in game.threats_from(src):
+		for id in _pieces:
+			if _pieces[id].cell == c:
+				_quiver.append(_pieces[id].node)
+
+
+func _stop_quiver() -> void:
 	for node in _quiver:
 		if is_instance_valid(node):
 			_set_quiver(Vector3.ZERO, node)
 	_quiver = []
-	for c in cells:
-		for id in _pieces:
-			if _pieces[id].cell == c:
-				_quiver.append(_pieces[id].node)
 
 
 ## The light only steers the shadows. It orbits slowly and swings a few degrees more at each turn end.
@@ -333,6 +353,9 @@ func refresh() -> void:
 		else:
 			_mark(_marks, armed, shape, accent, 0.9, 0.02)
 	_draw_stats()
+	if selected != _last_selected:
+		_last_selected = selected
+		_quiver_src = Vector2i(-2, -2)    # a new selection replays the threat quiver
 	_draw_hover()
 
 
@@ -782,7 +805,8 @@ func _draw_hover() -> void:
 	for ch in _hover_marks.get_children():
 		ch.queue_free()
 	var p := game.piece_at(_hover) if game != null and GameState.in_bounds(_hover) else {}
-	_set_quivering([] if p.is_empty() or game.phase == GameState.Phase.OVER else game.threats_from(_hover))
+	# Hovering a piece quivers what it threatens; off any piece, the selected one's threats count.
+	_quiver_from(_hover if not p.is_empty() else selected)
 	if p.is_empty() or _hover == selected:
 		return
 	_stat_badges(_hover_marks, _hover)

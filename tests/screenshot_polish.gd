@@ -56,6 +56,8 @@ func _init() -> void:
 	main.board._hover = Vector2i(3, 2)
 	main.board._draw_hover()
 	print("demon threatens ", g.threats_from(Vector2i(3, 2)), " quivering ", main.board._quiver.size())
+	await create_timer(0.6).timeout
+	print("quiver after fade ", main.board._quiver.size())
 	main.board._hover = Vector2i(-1, -1)
 	main.board._draw_hover()
 
